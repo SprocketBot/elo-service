@@ -15,4 +15,46 @@ describe('EloService', () => {
   it('should be defined', () => {
     expect(service).toBeDefined();
   });
+
+  it('Win Probabilty Test 1', () => {
+    expect(service.probabilityOfWin(1500, 1500)).toBe(0.5);
+  })
+
+  it('Win Probability Test 2', () => {
+    expect(service.probabilityOfWin(1500, 1200)).toBe(0.8490204427886767);
+  })
+
+  it('Win Probability Test 3', () => {
+    expect(service.probabilityOfWin(1200, 1500)).toBe(0.15097955721132328);
+  })
+
+  it('Win Probability Test 4', () => {
+
+    const generateElo = () => {
+      return Math.floor(Math.random()*(1500) + 500);
+    }
+
+    expect(service.probabilityOfWin(generateElo(), generateElo())).toBeLessThanOrEqual(1.0);
+    expect(service.probabilityOfWin(generateElo(), generateElo())).toBeGreaterThanOrEqual(0.0);
+  })
+
+  it('kFactors Test 1', () => {
+    expect(service.getKFactors(false)).toBe(12);
+  })
+
+  it('kFactors Test 2', () => {
+    expect(service.getKFactors(true)).toBe(6);
+  })
+
+  it('fGD Test 1', () => {
+    expect(service.fGD(0)).toStrictEqual(0.);
+  })
+
+  it('fGD Test 2', () => {
+    expect(service.fGD(1)).toStrictEqual(1.);
+  })
+
+  it('fGD Test 3', () => {
+    expect(service.fGD(3)).toStrictEqual(1.4771212547196624);
+  })
 });
