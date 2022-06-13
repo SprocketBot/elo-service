@@ -57,4 +57,18 @@ describe('EloService', () => {
   it('fGD Test 3', () => {
     expect(service.fGD(3)).toStrictEqual(1.4771212547196624);
   })
+
+  it('Elo Calc Test 1', () => {
+    const payload = {
+      oldElo: 1200.0,
+      goalDiff: 2,
+      numPlayers: 3,
+      mvpr: 4.25,
+      winProb: 0.45,
+      isWin: true,
+      isScrim: false,
+    }
+
+    expect(service.newPlayerElo(payload)).toBe(1326.6552700778886);
+  })
 });
