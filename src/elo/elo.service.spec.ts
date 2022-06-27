@@ -1,12 +1,13 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { EloService } from './elo.service';
+import { DatabaseService } from '../database/database.service';
 
 describe('EloService', () => {
   let service: EloService;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      providers: [EloService],
+      providers: [EloService, DatabaseService],
     }).compile();
 
     service = module.get<EloService>(EloService);
