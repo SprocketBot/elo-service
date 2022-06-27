@@ -27,12 +27,16 @@ export interface PlayerSummary {
 
 export interface MatchSummary {
     id: number;
+    orangeWon: boolean;
+    orangeGoals: number;
+    blueGoals: number;
     blue: Array<PlayerSummary>;
     orange: Array<PlayerSummary>;
 }
 
 export interface SeriesStatsPayload {
     numGames: number;
+    isScrim: boolean;
     gameMode: GameMode;
     gameStats: Array<MatchSummary>;
 }

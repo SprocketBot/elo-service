@@ -33,36 +33,49 @@ export class EloService {
         payload.gameStats.forEach(gs => {
             // bs code, just wireframing here
             // Get all players
+            const allPlayers = [...gs.orange, ...gs.blue];
             const orangeElos: Array<number> = gs.orange.map(p => this.dbService.getEloByPlayerId(p.id));
             const blueElos: Array<number> = gs.blue.map(p => this.dbService.getEloByPlayerId(p.id));
             const avgOrangeElo = orangeElos.reduce((a, b) => a + b, 0) / orangeElos.length || 0;
             const avgBlueElo = blueElos.reduce((a, b) => a + b, 0) / blueElos.length || 0;
+            const orangeMVPRs: Array<number> = gs.orange.map(p => p.mvpr);
+            const blueMVPRs: Array<number> = gs.blue.map(p => p.mvpr);
+            const allMVPRs: Array<number> = [...orangeMVPRs, ...blueMVPRs];
 
             const winProbs = [this.probabilityOfWin(avgOrangeElo, avgBlueElo),
             this.probabilityOfWin(avgBlueElo, avgOrangeElo)]; // would be cool to broadcast this to the same length
             const allElos = [...orangeElos, ...blueElos];
+            const numPlayers = payload.gameMode === GameMode.DOUBLES ? 2 : 3;
+            const gd = gs.orangeGoals - gs.blueGoals;
 
             // build stats objects
-            const numPlayers = payload.gameMode === GameMode.DOUBLES ? 2 : 3;
+            // need to test for off by one
             let inputs: Array<EloInput>;
             for (var i = 0; i < allElos.length; i++) {
                 inputs.push({
                     oldElo: allElos[i],
-                    goalDiff: 1,
+                    goalDiff: (i < numPlayers)? gd : - gd,
                     numPlayers: numPlayers,
-                    mvpr: 1,
-                    winProb: winProbs[0],
-                    isWin: true,
-                    isScrim: true
+                    mvpr: allMVPRs[i],
+                    winProb: (i < numPlayers)? winProbs[0] : winProbs[1], 
+                    isWin: (i < numPlayers)? gs.orangeWon : !gs.orangeWon,
+                    isScrim: payload.isScrim,
                 })
             }
 
+            // Calculate new elos for each player
             const newElos = inputs.map(i => this.newPlayerElo(i));
-            const allPlayers = [...gs.orange, ...gs.blue];
+
+            // And save them to the database
             for (var i = 0; i < allPlayers.length; i++) {
                 this.dbService.setEloByPlayerId(allPlayers[i].id, newElos[i]);
             }
 
+            // Left to do: 
+            // - Save elo inputs with proper relation
+            // - Save Series stats with proper relation to elo inputs
+            // - (in dbService) make sure new elo save isn't an overwrite, but
+            //   an append to a history
         })
     }
 }
