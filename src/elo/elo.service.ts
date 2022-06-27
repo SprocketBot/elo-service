@@ -1,19 +1,13 @@
 import { Injectable } from '@nestjs/common';
-
-export interface EloInput {
-    oldElo: number;
-    goalDiff: number;
-    numPlayers: number;
-    mvpr: number;
-    winProb: number;
-    isWin: boolean;
-    isScrim: boolean;
-}
+import { DatabaseService } from 'src/database/database.service';
+import { EloInput, GameMode, SeriesStatsPayload } from './elo.types';
 
 @Injectable()
 export class EloService {
-    probabilityOfWin(playerElo:number, opponentElo: number): number {
-        return 1.0/(1.0 + Math.pow(10, (opponentElo - playerElo)/400.0));
+    constructor(private readonly dbService: DatabaseService) { }
+
+    probabilityOfWin(playerElo: number, opponentElo: number): number {
+        return 1.0 / (1.0 + Math.pow(10, (opponentElo - playerElo) / 400.0));
     }
 
     fGD(goalDiff: number): number {
@@ -22,15 +16,53 @@ export class EloService {
     }
 
     getKFactors(isScrim: boolean): number {
-        return isScrim? 6 : 12;
+        return isScrim ? 6 : 12;
     }
 
-    newPlayerElo(payload:EloInput):number {
-        const winMod = payload.isWin? 1.0 : -1.0;
-        const probMod = payload.isWin? (1.0 - payload.winProb) : (0.0 - payload.winProb);
+    newPlayerElo(payload: EloInput): number {
+        const winMod = payload.isWin ? 1.0 : -1.0;
+        const probMod = payload.isWin ? (1.0 - payload.winProb) : (0.0 - payload.winProb);
         const gdFac = this.fGD(payload.goalDiff);
         const kFac = this.getKFactors(payload.isScrim);
 
-        return payload.oldElo + (gdFac*kFac*payload.numPlayers*probMod)*(1 + (winMod*(payload.mvpr - (1/payload.numPlayers))));
+        return payload.oldElo + (gdFac * kFac * payload.numPlayers * probMod) * (1 + (winMod * (payload.mvpr - (1 / payload.numPlayers))));
+    }
+
+    processSeries(payload: SeriesStatsPayload): void {
+
+        payload.gameStats.forEach(gs => {
+            // bs code, just wireframing here
+            // Get all players
+            const orangeElos: Array<number> = gs.orange.map(p => this.dbService.getEloByPlayerId(p.id));
+            const blueElos: Array<number> = gs.blue.map(p => this.dbService.getEloByPlayerId(p.id));
+            const avgOrangeElo = orangeElos.reduce((a, b) => a + b, 0) / orangeElos.length || 0;
+            const avgBlueElo = blueElos.reduce((a, b) => a + b, 0) / blueElos.length || 0;
+
+            const winProbs = [this.probabilityOfWin(avgOrangeElo, avgBlueElo),
+            this.probabilityOfWin(avgBlueElo, avgOrangeElo)]; // would be cool to broadcast this to the same length
+            const allElos = [...orangeElos, ...blueElos];
+
+            // build stats objects
+            const numPlayers = payload.gameMode === GameMode.DOUBLES ? 2 : 3;
+            let inputs: Array<EloInput>;
+            for (var i = 0; i < allElos.length; i++) {
+                inputs.push({
+                    oldElo: allElos[i],
+                    goalDiff: 1,
+                    numPlayers: numPlayers,
+                    mvpr: 1,
+                    winProb: winProbs[0],
+                    isWin: true,
+                    isScrim: true
+                })
+            }
+
+            const newElos = inputs.map(i => this.newPlayerElo(i));
+            const allPlayers = [...gs.orange, ...gs.blue];
+            for (var i = 0; i < allPlayers.length; i++) {
+                this.dbService.setEloByPlayerId(allPlayers[i].id, newElos[i]);
+            }
+
+        })
     }
 }
