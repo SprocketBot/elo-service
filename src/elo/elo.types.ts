@@ -18,6 +18,36 @@ export enum GameMode {
     STANDARD
 }
 
+export enum SkillGroups {
+    FOUNDATION,
+    ACADEMY,
+    CHAMPION,
+    MASTER,
+    PREMIER
+}
+
+export enum DegreeOfStiffness {
+    SOFT,
+    FIRM,
+    HARD
+}
+
+export interface RankoutPayload {
+    sgDelta: number;
+    degreeOfStiffness: DegreeOfStiffness;
+}
+
+export interface SalaryPayloadItem {
+    playerId: number;
+    newSalary: number;
+    sgDelta: number;
+    degreeOfStiffness: DegreeOfStiffness;
+}
+
+export interface Player {
+    id: number;
+}
+
 export interface PlayerSummary {
     id: number;
     name: string;

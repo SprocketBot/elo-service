@@ -1,6 +1,8 @@
+import { DelegatingPersistenceManager } from '@liberation-data/drivine';
 import { Injectable } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
-import { EloInput, GameMode, SeriesStatsPayload } from './elo.types';
+import { salaryLookup, skillGroupDownThresholds, skillGroupSoftDownThresholds, skillGroupUpThresholds } from './elo.thresholds';
+import { EloInput, DegreeOfStiffness, GameMode, SeriesStatsPayload, SkillGroups, RankoutPayload, SalaryPayloadItem } from './elo.types';
 
 @Injectable()
 export class EloService {
@@ -31,16 +33,14 @@ export class EloService {
     processSeries(payload: SeriesStatsPayload): void {
 
         payload.gameStats.forEach(gs => {
-            // bs code, just wireframing here
-            // Get all players
             const allPlayers = [...gs.orange, ...gs.blue];
-            const orangeElos: Array<number> = gs.orange.map(p => this.dbService.getEloByPlayerId(p.id));
-            const blueElos: Array<number> = gs.blue.map(p => this.dbService.getEloByPlayerId(p.id));
+            const orangeElos = gs.orange.map(p => this.dbService.getEloByPlayerId(p.id));
+            const blueElos = gs.blue.map(p => this.dbService.getEloByPlayerId(p.id));
             const avgOrangeElo = orangeElos.reduce((a, b) => a + b, 0) / orangeElos.length || 0;
             const avgBlueElo = blueElos.reduce((a, b) => a + b, 0) / blueElos.length || 0;
-            const orangeMVPRs: Array<number> = gs.orange.map(p => p.mvpr);
-            const blueMVPRs: Array<number> = gs.blue.map(p => p.mvpr);
-            const allMVPRs: Array<number> = [...orangeMVPRs, ...blueMVPRs];
+            const orangeMVPRs = gs.orange.map(p => p.mvpr);
+            const blueMVPRs = gs.blue.map(p => p.mvpr);
+            const allMVPRs = [...orangeMVPRs, ...blueMVPRs];
 
             const winProbs = [this.probabilityOfWin(avgOrangeElo, avgBlueElo),
             this.probabilityOfWin(avgBlueElo, avgOrangeElo)]; // would be cool to broadcast this to the same length
@@ -77,5 +77,74 @@ export class EloService {
             // - (in dbService) make sure new elo save isn't an overwrite, but
             //   an append to a history
         })
+
+        // Error checking and responses still necessary. 
     }
+
+    // Decisions:
+    // - Can we make this process async? I.e. this could be the kernel
+    //   method, and then once it's done and the state is ready, flip a flag
+    //   or send a message back to core. Core then calls back asking for the
+    //   data in two separate payloads. 
+    
+    // Answers:
+    // - Process async, using Bull queues. Core starts job on bull queue,
+    //   elo processes, returns payload on queue and emits event. Core
+    //   listens for event and consumes payload. 
+    processSalaries(alsoDoRankouts: boolean): Array<Array<SalaryPayloadItem>> {
+        // Called into from elo resolver
+        // Run through each skill group
+        const skillgroups: SkillGroups[] = Object.values(SkillGroups) as SkillGroups[];
+        const payload = skillgroups.map( sg => { 
+                // Then each player in skill group
+                const players = this.dbService.getPlayersInSkillGroup(sg);
+                return players.map( p => {
+                    // Compare latest elo with thresholds for new salary (and
+                    // rankup/down)
+                    const elo = this.dbService.getEloByPlayerId(p.id);
+                    const sal = this.getSalaryByEloAndLeague(elo, sg);
+                    const rankouts = this.checkRankouts(elo, sg);
+
+                    // - Single payload: { [playerId, newSalary, sgDelta
+                    //   (-1/0/+1), degreeOfStiffness]}
+                    const deltaP: SalaryPayloadItem = { playerId: p.id, newSalary: sal, ...rankouts}
+
+                    // Adjust salary and skill group in DB
+                    this.dbService.setSkillGroupAndSalary(deltaP);
+
+                    return deltaP;
+                })
+            })
+        // Return a big fat payload with deltas
+        return payload;
+    }
+
+    getSalaryByEloAndLeague(elo: number, skillGroup: SkillGroups): number {
+        const eloMins = salaryLookup.get(skillGroup) as Map<number, number>;
+
+        for (const min of eloMins.keys()) {
+            if (elo >= min) {
+                return eloMins.get(min) as number;
+            }
+        }
+
+        throw new Error(`Unable to find matching salary for elo ${elo} in skill group ${skillGroup}`);
+    }
+
+    checkRankouts(elo:number, skillGroup: SkillGroups): RankoutPayload {
+        if (elo > skillGroupUpThresholds.get(skillGroup)) {
+            return { sgDelta: 1, degreeOfStiffness: DegreeOfStiffness.SOFT };
+        }
+
+        if (elo < skillGroupDownThresholds.get(skillGroup)) {
+            return { sgDelta: -1, degreeOfStiffness: DegreeOfStiffness.HARD };
+        }
+
+        if (elo < skillGroupSoftDownThresholds.get(skillGroup)) {
+            return { sgDelta: -1, degreeOfStiffness: DegreeOfStiffness.SOFT };
+        }
+
+        return { sgDelta: 0, degreeOfStiffness: DegreeOfStiffness.SOFT};
+    }
+
 }
