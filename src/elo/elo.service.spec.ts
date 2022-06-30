@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { EloService } from './elo.service';
+import { MockDatabaseService } from '../database/mock.database.service';
 import { DatabaseService } from '../database/database.service';
 import { TestPayload1 } from './elo.test-data';
 
@@ -8,7 +9,13 @@ describe('EloService', () => {
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      providers: [EloService, DatabaseService],
+      providers: [
+        EloService, 
+        {
+          provide: DatabaseService,
+          useClass: MockDatabaseService,
+        }
+      ],
     }).compile();
 
     service = module.get<EloService>(EloService);

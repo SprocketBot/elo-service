@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { SalaryPayloadItem, SkillGroups } from 'src/elo/elo.types';
-import { Player } from 'src/elo/elo.types';
+import { SalaryPayloadItem, SkillGroups } from '../elo/elo.types';
+import { Player } from '../elo/elo.types';
 
 @Injectable()
 export class DatabaseService {
@@ -13,6 +13,13 @@ export class DatabaseService {
     setEloByPlayerId(id: number, elo: number):void {
         this.logger.verbose(`Saving elo ${elo} for player ${id}`);
         console.log(`Saving elo ${elo} for player ${id}`);
+        // Should we have two methods here? One for directly adding an elo to a
+        // player's elo history, and one for saving from a series/round process?
+        // Just for LO purposes? 
+
+        // Also, what does a player's elo history mean? Do we *really* need a
+        // history of the player's elo, or do we keep only one number per player
+        // and depend on the graph to build history? 
     }
 
     getPlayersInSkillGroup(sg: SkillGroups): Array<Player> {
