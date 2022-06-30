@@ -33,10 +33,10 @@ export class EloService {
 
     processSeries(payload: SeriesStatsPayload): void {
 
-        payload.gameStats.forEach(gs => {
+        payload.gameStats.forEach(async gs => {
             const allPlayers = [...gs.orange, ...gs.blue];
-            const orangeElos = gs.orange.map(p => this.dbService.getEloByPlayerId(p.id));
-            const blueElos = gs.blue.map(p => this.dbService.getEloByPlayerId(p.id));
+            const orangeElos = await Promise.all(gs.orange.map(async p => await this.dbService.getEloByPlayerId(p.id)));
+            const blueElos = await Promise.all(gs.blue.map(async p => await this.dbService.getEloByPlayerId(p.id)));
             const avgOrangeElo = orangeElos.reduce((a, b) => a + b, 0) / orangeElos.length || 0;
             const avgBlueElo = blueElos.reduce((a, b) => a + b, 0) / blueElos.length || 0;
             const orangeMVPRs = gs.orange.map(p => p.mvpr);
@@ -92,39 +92,46 @@ export class EloService {
     // - Process async, using Bull queues. Core starts job on bull queue,
     //   elo processes, returns payload on queue and emits event. Core
     //   listens for event and consumes payload. 
-    processSalaries(alsoDoRankouts: boolean): Array<Array<SalaryPayloadItem>> {
+    async processSalaries(alsoDoRankouts: boolean): Promise<Array<Array<SalaryPayloadItem>>> {
         // Called into from elo resolver
         const skillgroups = new Array(NUM_SKILL_GROUPS).fill(null).map((_,i) => i);
 
         this.logger.verbose(`Running salaries for skill groups ${skillgroups}. DoRankouts is ${alsoDoRankouts}`);
 
         // Run through each skill group
-        const payload = skillgroups.map( sg => { 
+        const payload = await Promise.all(skillgroups.map( async sg => { 
                 // Then each player in skill group
                 const players = this.dbService.getPlayersInSkillGroup(sg);
-                return players.map( p => {
+                return await Promise.all(players.map( async p => {
                     // Compare latest elo with thresholds for new salary (and
                     // rankup/down)
-                    const elo = this.dbService.getEloByPlayerId(p.id);
+                    const elo = await this.dbService.getEloByPlayerId(p.id);
                     const sal = this.getSalaryByEloAndLeague(elo, sg);
 
                     let deltaP: SalaryPayloadItem;
                     if (alsoDoRankouts) {
-                        const rankouts = this.checkRankouts(elo, sg);
-
                         // - Single payload: { [playerId, newSalary, sgDelta
                         //   (-1/0/+1), degreeOfStiffness]}
-                        deltaP = { playerId: p.id, newSalary: sal, ...rankouts}
+                        deltaP = { 
+                            playerId: p.id, 
+                            newSalary: sal, 
+                            ...this.checkRankouts(elo, sg)
+                        };
                     } else {
-                        deltaP = {playerId: p.id, newSalary: sal, sgDelta: 0, degreeOfStiffness: DegreeOfStiffness.SOFT};
+                        deltaP = {
+                            playerId: p.id, 
+                            newSalary: sal, 
+                            sgDelta: 0, 
+                            degreeOfStiffness: DegreeOfStiffness.SOFT
+                        };
                     }
 
                     // Adjust salary and skill group in DB
                     this.dbService.setSkillGroupAndSalary(deltaP);
 
                     return deltaP;
-                })
-            })
+                }));
+            }))
         // Return a big fat payload with deltas
         return payload;
     }
