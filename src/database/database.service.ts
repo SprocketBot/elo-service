@@ -1,13 +1,20 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { SalaryPayloadItem, SkillGroups } from '../elo/elo.types';
 import { Player } from '../elo/elo.types';
+import { PlayerEloRepository } from './repositories/playerElo.repository';
 
 @Injectable()
 export class DatabaseService {
     private readonly logger = new Logger(DatabaseService.name);
 
-    getEloByPlayerId(id: number):number {
-        return 1500;
+    constructor(
+        readonly playerEloRepository: PlayerEloRepository
+    ){}
+
+    async getEloByPlayerId(id: number): Promise<number> {
+        const val = await this.playerEloRepository.findEloById(id); 
+        console.log(val);
+        return val[0];
     }
 
     setEloByPlayerId(id: number, elo: number):void {

@@ -1,0 +1,1 @@
+MATCH p=(Player {id: $1})-[r:ELO_DATA]->(ed) RETURN ed.elo
