@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { EloService } from './elo.service';
 import { DatabaseService } from '../database/database.service';
+import { TestPayload1 } from './elo.test-data';
 
 describe('EloService', () => {
   let service: EloService;
@@ -71,5 +72,13 @@ describe('EloService', () => {
     }
 
     expect(service.newPlayerElo(payload)).toBe(1326.6552700778886);
+  })
+
+  it('Run salaries', () => {
+    expect(service.processSalaries(true)).toBeDefined();
+  })
+
+  it('Process a whole series', () => {
+    expect(service.processSeries(TestPayload1)).toBeUndefined();
   })
 });

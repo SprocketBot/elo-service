@@ -1,11 +1,12 @@
 import { DelegatingPersistenceManager } from '@liberation-data/drivine';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
 import { salaryLookup, skillGroupDownThresholds, skillGroupSoftDownThresholds, skillGroupUpThresholds } from './elo.thresholds';
-import { EloInput, DegreeOfStiffness, GameMode, SeriesStatsPayload, SkillGroups, RankoutPayload, SalaryPayloadItem } from './elo.types';
+import { EloInput, DegreeOfStiffness, GameMode, SeriesStatsPayload, SkillGroups, RankoutPayload, SalaryPayloadItem, NUM_SKILL_GROUPS } from './elo.types';
 
 @Injectable()
 export class EloService {
+    private readonly logger = new Logger(EloService.name);
     constructor(private readonly dbService: DatabaseService) { }
 
     probabilityOfWin(playerElo: number, opponentElo: number): number {
@@ -50,7 +51,7 @@ export class EloService {
 
             // build stats objects
             // need to test for off by one
-            let inputs: Array<EloInput>;
+            let inputs: Array<EloInput> = [];
             for (var i = 0; i < allElos.length; i++) {
                 inputs.push({
                     oldElo: allElos[i],
@@ -93,8 +94,11 @@ export class EloService {
     //   listens for event and consumes payload. 
     processSalaries(alsoDoRankouts: boolean): Array<Array<SalaryPayloadItem>> {
         // Called into from elo resolver
+        const skillgroups = new Array(NUM_SKILL_GROUPS).fill(null).map((_,i) => i);
+
+        this.logger.verbose(`Running salaries for skill groups ${skillgroups}. DoRankouts is ${alsoDoRankouts}`);
+
         // Run through each skill group
-        const skillgroups: SkillGroups[] = Object.values(SkillGroups) as SkillGroups[];
         const payload = skillgroups.map( sg => { 
                 // Then each player in skill group
                 const players = this.dbService.getPlayersInSkillGroup(sg);
@@ -103,11 +107,17 @@ export class EloService {
                     // rankup/down)
                     const elo = this.dbService.getEloByPlayerId(p.id);
                     const sal = this.getSalaryByEloAndLeague(elo, sg);
-                    const rankouts = this.checkRankouts(elo, sg);
 
-                    // - Single payload: { [playerId, newSalary, sgDelta
-                    //   (-1/0/+1), degreeOfStiffness]}
-                    const deltaP: SalaryPayloadItem = { playerId: p.id, newSalary: sal, ...rankouts}
+                    let deltaP: SalaryPayloadItem;
+                    if (alsoDoRankouts) {
+                        const rankouts = this.checkRankouts(elo, sg);
+
+                        // - Single payload: { [playerId, newSalary, sgDelta
+                        //   (-1/0/+1), degreeOfStiffness]}
+                        deltaP = { playerId: p.id, newSalary: sal, ...rankouts}
+                    } else {
+                        deltaP = {playerId: p.id, newSalary: sal, sgDelta: 0, degreeOfStiffness: DegreeOfStiffness.SOFT};
+                    }
 
                     // Adjust salary and skill group in DB
                     this.dbService.setSkillGroupAndSalary(deltaP);
@@ -120,8 +130,12 @@ export class EloService {
     }
 
     getSalaryByEloAndLeague(elo: number, skillGroup: SkillGroups): number {
+        this.logger.verbose(`Looking up salary for ${skillGroup} with ${elo}.`);
         const eloMins = salaryLookup.get(skillGroup) as Map<number, number>;
 
+        if (!eloMins) {
+            throw new Error(`Unable to find skill group ${skillGroup}`);
+        }
         for (const min of eloMins.keys()) {
             if (elo >= min) {
                 return eloMins.get(min) as number;

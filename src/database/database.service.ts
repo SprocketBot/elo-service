@@ -12,6 +12,7 @@ export class DatabaseService {
 
     setEloByPlayerId(id: number, elo: number):void {
         this.logger.verbose(`Saving elo ${elo} for player ${id}`);
+        console.log(`Saving elo ${elo} for player ${id}`);
     }
 
     getPlayersInSkillGroup(sg: SkillGroups): Array<Player> {

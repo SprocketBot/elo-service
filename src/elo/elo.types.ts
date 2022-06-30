@@ -26,6 +26,8 @@ export enum SkillGroups {
     PREMIER
 }
 
+export const NUM_SKILL_GROUPS = 5;
+
 export enum DegreeOfStiffness {
     SOFT,
     FIRM,
