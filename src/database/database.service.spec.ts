@@ -24,7 +24,7 @@ describe('DatabaseService', () => {
     expect(service).toBeDefined();
   });
 
-  // it('Player id 2599 has 1535.235 elo', async () => {
-  //   expect(await service.getEloByPlayerId(2599)).toBe(1535.2359619140625);
-  // }, 180000)
+  it('Player id 2599 has 1535.235 elo', async () => {
+    expect(await service.getEloByPlayerId(2599)).toBe(1535.2359619140625);
+  }, 10000)
 });
