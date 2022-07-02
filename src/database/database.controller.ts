@@ -12,7 +12,7 @@ export class DatabaseController {
         console.log('Starting api call');
         const result = await this.dbService.getEloByPlayerId(2599);
         console.log('Returned from DB service');
-        return result 
+        return result.getJson();
     }
 
     @Get('/')
