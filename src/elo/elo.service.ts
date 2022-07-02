@@ -35,8 +35,8 @@ export class EloService {
 
         payload.gameStats.forEach(async gs => {
             const allPlayers = [...gs.orange, ...gs.blue];
-            const orangeElos = await Promise.all(gs.orange.map(async p => await this.dbService.getEloByPlayerId(p.id)));
-            const blueElos = await Promise.all(gs.blue.map(async p => await this.dbService.getEloByPlayerId(p.id)));
+            const orangeElos = [1500.0, 1500.0];//await Promise.all(gs.orange.map(async p => await this.dbService.getEloByPlayerId(p.id)));
+            const blueElos = [1500.0, 1500.0];//await Promise.all(gs.blue.map(async p => await this.dbService.getEloByPlayerId(p.id)));
             const avgOrangeElo = orangeElos.reduce((a, b) => a + b, 0) / orangeElos.length || 0;
             const avgBlueElo = blueElos.reduce((a, b) => a + b, 0) / blueElos.length || 0;
             const orangeMVPRs = gs.orange.map(p => p.mvpr);
@@ -105,7 +105,7 @@ export class EloService {
                 return await Promise.all(players.map( async p => {
                     // Compare latest elo with thresholds for new salary (and
                     // rankup/down)
-                    const elo = await this.dbService.getEloByPlayerId(p.id);
+                    const elo = 1500.0;//await this.dbService.getEloByPlayerId(p.id);
                     const sal = this.getSalaryByEloAndLeague(elo, sg);
 
                     let deltaP: SalaryPayloadItem;

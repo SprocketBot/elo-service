@@ -2,17 +2,17 @@ import { Module } from '@nestjs/common';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { EloModule } from './elo/elo.module';
-import { DatabaseService } from './database/database.service';
-import { DatabaseRegistry, DrivineModule, DrivineModuleOptions } from '@liberation-data/drivine';
+import { DatabaseModule } from './database/database.module';
+import { ConfigModule } from '@nestjs/config';
 
 @Module({
   imports: [
+    ConfigModule.forRoot(),
     EloModule,
-    DrivineModule.withOptions(<DrivineModuleOptions>{
-      connectionProviders: [DatabaseRegistry.buildOrResolveFromEnv()]
-    }),
+
+    DatabaseModule,
   ],
   controllers: [AppController],
-  providers: [AppService, DatabaseService],
+  providers: [AppService],
 })
 export class AppModule {}
