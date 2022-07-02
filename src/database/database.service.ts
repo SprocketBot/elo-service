@@ -1,9 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { DgraphService } from '@paulm17/nestjs-dgraph';
 import { SalaryPayloadItem, SkillGroups } from '../elo/elo.types';
 import { Player } from '../elo/elo.types';
 import { PlayerEloRepository } from './repositories/playerElo.repository';
-import { Mutation, Operation } from 'dgraph-js';
 import dgraph from 'dgraph-js';
 
 @Injectable()
