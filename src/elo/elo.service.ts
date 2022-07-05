@@ -1,4 +1,3 @@
-import { DelegatingPersistenceManager } from '@liberation-data/drivine';
 import { Injectable, Logger } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
 import { salaryLookup, skillGroupDownThresholds, skillGroupSoftDownThresholds, skillGroupUpThresholds } from './elo.thresholds';
@@ -35,8 +34,8 @@ export class EloService {
 
         payload.gameStats.forEach(async gs => {
             const allPlayers = [...gs.orange, ...gs.blue];
-            const orangeElos = [1500.0, 1500.0];//await Promise.all(gs.orange.map(async p => await this.dbService.getEloByPlayerId(p.id)));
-            const blueElos = [1500.0, 1500.0];//await Promise.all(gs.blue.map(async p => await this.dbService.getEloByPlayerId(p.id)));
+            const orangeElos = await Promise.all(gs.orange.map(async p => await this.dbService.getEloByPlayerId(p.id)));
+            const blueElos = await Promise.all(gs.blue.map(async p => await this.dbService.getEloByPlayerId(p.id)));
             const avgOrangeElo = orangeElos.reduce((a, b) => a + b, 0) / orangeElos.length || 0;
             const avgBlueElo = blueElos.reduce((a, b) => a + b, 0) / blueElos.length || 0;
             const orangeMVPRs = gs.orange.map(p => p.mvpr);

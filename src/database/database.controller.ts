@@ -10,6 +10,7 @@ export class DatabaseController {
     @Get('/playerElo')
     async dbElo() {
         const result = await this.dbService.getEloByPlayerId(2);
+        await this.dbService.setEloByPlayerId(2, 1450.0);
         return result;
     }
 
