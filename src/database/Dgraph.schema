@@ -1,0 +1,65 @@
+# Search (index) predicates, outside of namespace
+id: int @index(int) .
+name: string @index(exact, term) @lang .
+timestamp: datetime @index(day) .
+numrounds: int @index(int) .
+
+# Type predicates
+Player.elo: float @index(float) .
+Player.id: int @index(int) .
+Player.name: string @index(exact, term) @lang .
+Player.elodata: [uid] @reverse .
+
+EloDatum.player: uid @reverse .
+EloDatum.elo: float .
+EloDatum.previous: uid .
+EloDatum.next: uid .
+EloDatum.timestamp: datetime @index(day) .
+
+Round.elodata: [uid] @reverse .
+Round.orange: [uid] .
+Round.blue: [uid] .
+Round.scoreOrange: int .
+Round.scoreBlue: int .
+Round.orangeWon: bool .
+Round.id: int @index(int) .
+Round.timestamp: datetime @index(day) .
+
+Series.id: int @index(int) .
+Series.timestamp: datetime @index(day) .
+Series.rounds: [uid] .
+Series.numrounds: int .
+
+# Types
+type Player {
+    Player.id
+    Player.name
+    Player.elo
+    Player.elodata
+}
+
+type EloDatum {
+    EloDatum.timestamp
+    EloDatum.player
+    EloDatum.elo
+    EloDatum.previous
+    EloDatum.next
+}
+
+type Round {
+    Round.id
+    Round.timestamp
+    Round.orange
+    Round.blue
+    Round.scoreOrange
+    Round.scoreBlue
+    Round.orangeWon
+    Round.elodata
+}
+
+type Series {
+    Series.id
+    Series.timestamp
+    Series.rounds
+}
+

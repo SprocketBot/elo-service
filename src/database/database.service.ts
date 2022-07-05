@@ -22,29 +22,32 @@ export class DatabaseService {
 
     }
 
-    async getEloByPlayerId(id: number): Promise<dgraph.Response> {
-        //const val = await this.playerEloRepository.findEloById(id); 
+    async getEloByPlayerId(id: number): Promise<number> {
         console.log('creating client stub and client');
         const clientStub = dgraph.clientStubFromCloudEndpoint(
-            'https://throbbing-field-240030.us-west-2.aws.cloud.dgraph.io/graphql',
-            'NWEzZTQ1YjQ3MmNmYjUwOWUzMzUxZThjZjVhYjI4Mjg='
-        )
+            process.env.DGRAPH_DATABASE_URL,
+            process.env.DGRAPH_API_KEY
+        );
+
         const client = new dgraph.DgraphClient(clientStub);
         console.log('starting new transaction');
         const txn = client.newTxn();
 
         try {
             console.log('trying query');
-            const query =`query MyQuery {
-                              aggregatePlayer() {
-                              }
+            const query =   `{
+                                find_player(func: eq(id, ${id})) {
+                                    name
+                                    id
+                                    elo
+                                }
                             }`;
             const result = await txn.query(query);
             console.log(result.getJson());
             console.log('commiting transaction');
             await txn.commit();
             clientStub.close();
-            return result;
+            return result.getJson().find_player[0].elo;
         } catch(e) {
             console.log("Query unsuccessful");
             if (e === dgraph.ERR_ABORTED) {

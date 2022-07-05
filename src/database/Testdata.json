@@ -1,0 +1,83 @@
+{
+    "set": [
+        {
+            "uid": "_:Nigel",
+            "name": "Nigel Thornbrake",
+            "dgraph.type": "Player",
+            "id": 1,
+            "elo": 1500.0
+        },
+        {
+            "uid": "_:Shuckle",
+            "name": "Shuckle",
+            "dgraph.type": "Player",
+            "id": 2,
+            "elo": 1400.0
+        },
+        {
+            "uid": "_:Hyper",
+            "name": "HyperCoder",
+            "dgraph.type": "Player",
+            "id": 3,
+            "elo": 1600.0
+        },
+        {
+            "uid": "_:Code",
+            "name": "CodeRedJack",
+            "dgraph.type": "Player",
+            "id": 4,
+            "elo": 1400.0
+        },
+        {
+            "dgraph.type": "EloDatum",
+            "uid": "_:ed",
+            "timestamp": "2022-07-05T00:00:00Z",
+            "player": "_:Nigel",
+            "elo": 1500.0,
+            "previous": {},
+            "next": {}
+        },
+        {
+            "dgraph.type": "Round",
+            "uid": "_:rd",
+            "id": 1,
+            "timestamp": "2022-07-05T00:00:00Z",
+            "orange": [
+                {
+                    "uid":"_:Code"
+                },
+                {
+                    "uid":"_:Nigel"
+                }
+            ],
+            "blue": [
+                {
+                    "uid":"_:Shuckle"
+                },
+                {
+                    "uid":"_:Hyper"
+                }
+            ],
+            "scoreOrange": 4,
+            "scoreBlue": 3,
+            "orangeWon": true,
+            "elodata": [
+                {
+                    "uid": "_:ed1"
+                }
+            ]
+        },
+        {
+            "dgraph.type": "Series",
+            "uid": "_:s1",
+            "id": 1,
+            "timestamp": "2022-07-05T00:00:00Z",
+            "numrounds": 1,
+            "rounds": [
+                {
+                    "uid": "_:rd1"
+                }
+            ]
+        }
+    ]
+}
