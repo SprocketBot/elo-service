@@ -16,11 +16,11 @@ describe('DatabaseService', () => {
     service = module.get<DatabaseService>(DatabaseService);
   });
 
-  // it('should be defined', () => {
-  //   expect(service).toBeDefined();
-  // });
+  it('should be defined', () => {
+    expect(service).toBeDefined();
+  });
 
-  // it('Player id 2 has 1400 elo', async () => {
-  //   expect(await service.getEloByPlayerId(2)).toBe(1400);
-  // }, 10000)
+  it('Player id 2 has 1400 elo', async () => {
+    expect(await service.getEloByPlayerId(2)).toBe(1400);
+  }, 10000)
 });
