@@ -9,10 +9,7 @@ export class DatabaseController {
 
     @Get('/playerElo')
     async dbElo() {
-        console.log('Starting api call');
         const result = await this.dbService.getEloByPlayerId(2);
-        console.log('Returned from DB service');
-        console.log(`Received ${result}`);
         return result;
     }
 

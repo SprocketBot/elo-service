@@ -10,17 +10,7 @@ export class DatabaseService {
 
     constructor(
         readonly playerEloRepository: PlayerEloRepository,
-    ){
-        this.logger.verbose(`Database configuration.`)
-        this.logger.verbose(`Host: ${process.env.DATABASE_HOST}`)
-        this.logger.verbose(`Type: ${process.env.DATABASE_TYPE}`)
-        this.logger.verbose(`User: ${process.env.DATABASE_USER}`)
-        this.logger.verbose(`Port: ${process.env.DATABASE_PORT}`)
-        this.logger.verbose(`Protocol: ${process.env.DATABASE_PROTOCOL}`)
-        this.logger.verbose(`Password: ${process.env.DATABASE_PASSWORD}`)
-
-
-    }
+    ){}
 
     async getEloByPlayerId(id: number): Promise<number> {
         console.log('creating client stub and client');

@@ -1,4 +1,3 @@
-import { DatabaseRegistry, DrivineModule, DrivineModuleOptions } from '@liberation-data/drivine';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DatabaseService } from './database.service';
 import { PlayerEloRepository } from './repositories/playerElo.repository';
@@ -10,9 +9,6 @@ describe('DatabaseService', () => {
     const module: TestingModule = await Test.createTestingModule({
       imports: [
         PlayerEloRepository,
-        DrivineModule.withOptions(<DrivineModuleOptions>{
-          connectionProviders: [DatabaseRegistry.buildOrResolveFromEnv()]
-        }),
       ],
       providers: [DatabaseService, PlayerEloRepository],
     }).compile();
@@ -24,7 +20,7 @@ describe('DatabaseService', () => {
     expect(service).toBeDefined();
   });
 
-  // it('Player id 2599 has 1535.235 elo', async () => {
-  //   expect(await service.getEloByPlayerId(2599)).toBe(1535.2359619140625);
-  // }, 10000)
+  it('Player id 2 has 1400 elo', async () => {
+    expect(await service.getEloByPlayerId(2)).toBe(1400);
+  }, 10000)
 });
