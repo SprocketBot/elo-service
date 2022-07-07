@@ -3,13 +3,19 @@ id: int @index(int) .
 name: string @index(exact, term) @lang .
 timestamp: datetime @index(day) .
 numrounds: int @index(int) .
+skillGroup: int @index(int) .
+salary: float @index(float) .
+invalidated: bool @index(bool) .
 
 # Type predicates
 Player.elo: float @index(float) .
 Player.id: int @index(int) .
 Player.name: string @index(exact, term) @lang .
 Player.elodata: [uid] @reverse .
+Player.salary: float @index(float) .
+Player.skillGroup: int @index(int) .
 
+EloDatum.invalidated: bool @index(bool) .
 EloDatum.player: uid @reverse .
 EloDatum.elo: float .
 EloDatum.previous: uid .

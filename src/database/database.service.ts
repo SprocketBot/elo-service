@@ -166,21 +166,34 @@ export class DatabaseService {
             this.logger.verbose(`New Elo Datum object: ${JSON.stringify(eloObject)}`);
 
             // Now that the datum is saved, add it to the player's ELO history
-            player.elodata[0].next = eloObject.uid; // This should be a walk of the list, position not guaranteed
-            eloObject.previous = elos[0].uid; // Alternatively, sort the list array at each save (don't, that's dumb)
-            // TODO: Make this a walk of the list, and check for empty elo data
-            // Alternative: no empty elodata fields. Players start with one elo
-            // datum. Probably more sensible. 
+            // First, find which item in the history list is the latest (it
+            // should have no 'next' field)
+            let lastDatumIndex = 0;
+            while (lastDatumIndex < player.elodata.length) {
+                if (player.elodata[lastDatumIndex].next) {
+                    lastDatumIndex += 1;
+                } else {
+                    break;
+                }
+            }
+
+            // Set that item's next field to the new datum
+            player.elodata[lastDatumIndex].next = eloObject.uid;
+
+            // And set the new datum's previous field to that item
+            eloObject.previous = elos[lastDatumIndex].uid;
+
+            // Finally, push the new datum onto the list
             elos.push(eloObject);
 
-            // Make sure to update their elo with the new value
+            // Make sure to update the player's elo with the new value
             player.elo = eloObject.elo;
             this.logger.verbose(`Player after local mutation: ${JSON.stringify(player)}`)
 
             // Send the new player object back to the DB
+            // Note that this also updates the two elo data in question!
             const mu2 = new dgraph.Mutation();
             mu2.setSetJson(player);
-
             const req = new dgraph.Request();
             req.setMutationsList([mu2]);
             req.setCommitNow(true);
