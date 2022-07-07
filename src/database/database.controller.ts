@@ -7,8 +7,8 @@ export class DatabaseController {
         private readonly dbService: DatabaseService,
     ) {}
 
-    @Get('/playerElo')
-    async dbElo() {
+    @Get('/eloTest')
+    async doEloTest() {
         const result = await this.dbService.getEloByPlayerId(2);
         await this.dbService.setEloByPlayerId(2, 1450.0);
         return result;
@@ -17,5 +17,15 @@ export class DatabaseController {
     @Get('/')
     actualHello() : string {
         return "Hello from the database!";
+    }
+
+    @Get('/seriesTest')
+    async doSeriesTest(): Promise<void> {
+
+    }
+
+    @Get('/rankoutTest')
+    async doRankoutTest(): Promise<void> {
+
     }
 }

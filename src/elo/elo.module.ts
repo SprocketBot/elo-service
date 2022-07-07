@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { DatabaseModule } from 'src/database/database.module';
 import { EloService } from './elo.service';
+import { EloController } from './elo.controller';
 
 @Module({
   imports: [
@@ -8,6 +9,7 @@ import { EloService } from './elo.service';
   ],
   providers: [
     EloService,
-  ]
+  ],
+  controllers: [EloController]
 })
 export class EloModule {}

@@ -80,16 +80,6 @@ export class EloService {
         await this.dbService.saveSeriesWithRounds(payload, roundUIDs);
     }
 
-    // Decisions:
-    // - Can we make this process async? I.e. this could be the kernel
-    //   method, and then once it's done and the state is ready, flip a flag
-    //   or send a message back to core. Core then calls back asking for the
-    //   data in two separate payloads. 
-    
-    // Answers:
-    // - Process async, using Bull queues. Core starts job on bull queue,
-    //   elo processes, returns payload on queue and emits event. Core
-    //   listens for event and consumes payload. 
     async processSalaries(alsoDoRankouts: boolean): Promise<Array<Array<SalaryPayloadItem>>> {
         // Called into from elo resolver
         const skillgroups = new Array(NUM_SKILL_GROUPS).fill(null).map((_,i) => i);

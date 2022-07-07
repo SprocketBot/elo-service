@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { SalaryPayloadItem, SkillGroups } from '../elo/elo.types';
+import { MatchSummary, SalaryPayloadItem, SeriesStatsPayload, SkillGroups } from '../elo/elo.types';
 import { Player } from '../elo/elo.types';
 
 @Injectable()
@@ -36,5 +36,13 @@ export class MockDatabaseService {
 
     async getSalaryEloByPlayerId(pid: number): Promise<number> {
         return 1500.;
+    }
+
+    async saveRoundWithEloDatum(gs: MatchSummary, uids: Array<string>): Promise<string> {
+        return "0";
+    }
+
+    async saveSeriesWithRounds(series: SeriesStatsPayload, uids: Array<string>): Promise<string> {
+        return "0";
     }
 }
