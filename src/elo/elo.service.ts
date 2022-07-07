@@ -30,7 +30,7 @@ export class EloService {
         return payload.oldElo + (gdFac * kFac * payload.numPlayers * probMod) * (1 + (winMod * (payload.mvpr - (1 / payload.numPlayers))));
     }
 
-    async processSeries(payload: SeriesStatsPayload): Promise<void> {
+    async processSeries(payload: SeriesStatsPayload): Promise<string> {
 
         const roundUIDs = await Promise.all(payload.gameStats.map(async gs => {
             const allPlayers = [...gs.orange, ...gs.blue];
@@ -77,7 +77,7 @@ export class EloService {
         }))
 
         // Save the whole series to the database
-        await this.dbService.saveSeriesWithRounds(payload, roundUIDs);
+        return await this.dbService.saveSeriesWithRounds(payload, roundUIDs);
     }
 
     async processSalaries(alsoDoRankouts: boolean): Promise<Array<Array<SalaryPayloadItem>>> {

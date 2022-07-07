@@ -85,7 +85,7 @@ describe('EloService', () => {
     expect(service.processSalaries(true)).toBeDefined();
   })
 
-  it('Process a whole series', () => {
-    expect(service.processSeries(TestPayload1)).toBeUndefined();
+  it('Process a whole series', async () => {
+    expect(await service.processSeries(TestPayload1)).toBe("0");
   })
 });
