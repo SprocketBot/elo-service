@@ -60,13 +60,14 @@ export interface PlayerSummary {
 export interface MatchSummary {
     id: number;
     orangeWon: boolean;
-    orangeGoals: number;
-    blueGoals: number;
+    scoreOrange: number;
+    scoreBlue: number;
     blue: Array<PlayerSummary>;
     orange: Array<PlayerSummary>;
 }
 
 export interface SeriesStatsPayload {
+    id: number;
     numGames: number;
     isScrim: boolean;
     gameMode: GameMode;

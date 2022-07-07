@@ -30,9 +30,9 @@ export class EloService {
         return payload.oldElo + (gdFac * kFac * payload.numPlayers * probMod) * (1 + (winMod * (payload.mvpr - (1 / payload.numPlayers))));
     }
 
-    processSeries(payload: SeriesStatsPayload): void {
+    async processSeries(payload: SeriesStatsPayload): Promise<void> {
 
-        payload.gameStats.forEach(async gs => {
+        const roundUIDs = await Promise.all(payload.gameStats.map(async gs => {
             const allPlayers = [...gs.orange, ...gs.blue];
             const orangeElos = await Promise.all(gs.orange.map(async p => await this.dbService.getEloByPlayerId(p.id)));
             const blueElos = await Promise.all(gs.blue.map(async p => await this.dbService.getEloByPlayerId(p.id)));
@@ -46,10 +46,9 @@ export class EloService {
             this.probabilityOfWin(avgBlueElo, avgOrangeElo)]; // would be cool to broadcast this to the same length
             const allElos = [...orangeElos, ...blueElos];
             const numPlayers = payload.gameMode === GameMode.DOUBLES ? 2 : 3;
-            const gd = gs.orangeGoals - gs.blueGoals;
+            const gd = gs.scoreOrange - gs.scoreBlue;
 
             // build stats objects
-            // need to test for off by one
             let inputs: Array<EloInput> = [];
             for (var i = 0; i < allElos.length; i++) {
                 inputs.push({
@@ -67,18 +66,18 @@ export class EloService {
             const newElos = inputs.map(i => this.newPlayerElo(i));
 
             // And save them to the database
+            let edUIDs : Array<string> = [];
             for (var i = 0; i < allPlayers.length; i++) {
-                this.dbService.setEloByPlayerId(allPlayers[i].id, newElos[i]);
+                const edUID = await this.dbService.setEloByPlayerId(allPlayers[i].id, newElos[i]);
+                edUIDs.push(edUID);
             }
 
-            // Left to do: 
-            // - Save elo inputs with proper relation
-            // - Save Series stats with proper relation to elo inputs
-            // - (in dbService) make sure new elo save isn't an overwrite, but
-            //   an append to a history
-        })
+            // Save the round to the database
+            return await this.dbService.saveRoundWithEloDatum(gs, edUIDs);
+        }))
 
-        // Error checking and responses still necessary. 
+        // Save the whole series to the database
+        await this.dbService.saveSeriesWithRounds(payload, roundUIDs);
     }
 
     // Decisions:
@@ -100,7 +99,7 @@ export class EloService {
         // Run through each skill group
         const payload = await Promise.all(skillgroups.map( async sg => { 
                 // Then each player in skill group
-                const players = this.dbService.getPlayersInSkillGroup(sg);
+                const players = await this.dbService.getPlayersInSkillGroup(sg);
                 return await Promise.all(players.map( async p => {
                     // Compare latest elo with thresholds for new salary (and
                     // rankup/down)
@@ -127,7 +126,7 @@ export class EloService {
                     }
 
                     // Adjust salary and skill group in DB
-                    this.dbService.setSkillGroupAndSalary(deltaP);
+                    await this.dbService.setSkillGroupAndSalary(deltaP);
 
                     return deltaP;
                 }));

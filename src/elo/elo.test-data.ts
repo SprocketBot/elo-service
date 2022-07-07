@@ -3,8 +3,8 @@ import { GameMode, PlayerSummary, MatchSummary, SeriesStatsPayload, TeamColor } 
 const match1: MatchSummary = {
     id: 1,
     orangeWon: true,
-    orangeGoals: 2,
-    blueGoals: 1,
+    scoreOrange: 2,
+    scoreBlue: 1,
     orange: new Array(
         {
             id: 1,
@@ -38,8 +38,8 @@ const match1: MatchSummary = {
 const match2: MatchSummary = {
     id: 1,
     orangeWon: true,
-    orangeGoals: 2,
-    blueGoals: 1,
+    scoreOrange: 2,
+    scoreBlue: 1,
     orange: new Array(
         {
             id: 1,
@@ -73,8 +73,8 @@ const match2: MatchSummary = {
 const match3: MatchSummary = {
     id: 1,
     orangeWon: true,
-    orangeGoals: 2,
-    blueGoals: 1,
+    scoreOrange: 2,
+    scoreBlue: 1,
     orange: new Array(
         {
             id: 1,
@@ -106,6 +106,7 @@ const match3: MatchSummary = {
 }
 
 export const TestPayload1: SeriesStatsPayload = {
+    id: 1,
     numGames: 3,
     isScrim: true,
     gameMode: GameMode.DOUBLES,
