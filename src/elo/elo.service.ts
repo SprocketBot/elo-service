@@ -104,7 +104,8 @@ export class EloService {
                 return await Promise.all(players.map( async p => {
                     // Compare latest elo with thresholds for new salary (and
                     // rankup/down)
-                    const elo = 1500.0;//await this.dbService.getEloByPlayerId(p.id);
+                    // This elo needs to be the *salary* ELO. 
+                    const elo = await this.dbService.getSalaryEloByPlayerId(p.id);
                     const sal = this.getSalaryByEloAndLeague(elo, sg);
 
                     let deltaP: SalaryPayloadItem;

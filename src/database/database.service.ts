@@ -167,7 +167,10 @@ export class DatabaseService {
 
             // Now that the datum is saved, add it to the player's ELO history
             player.elodata[0].next = eloObject.uid; // This should be a walk of the list, position not guaranteed
-            eloObject.previous = elos[0].uid; // Alternatively, sort the list array at each save
+            eloObject.previous = elos[0].uid; // Alternatively, sort the list array at each save (don't, that's dumb)
+            // TODO: Make this a walk of the list, and check for empty elo data
+            // Alternative: no empty elodata fields. Players start with one elo
+            // datum. Probably more sensible. 
             elos.push(eloObject);
 
             // Make sure to update their elo with the new value
@@ -208,5 +211,50 @@ export class DatabaseService {
     setSkillGroupAndSalary(deltaP: SalaryPayloadItem): void {
         this.logger.verbose(`Saving player ${deltaP.playerId} with new salary ${deltaP.newSalary}, 
                         skill group change ${deltaP.sgDelta}, and stiffness ${deltaP.degreeOfStiffness}`);
+    }
+
+    async getSalaryEloByPlayerId(id: number): Promise<number> {
+        this.logger.verbose(`Getting salary Elo for player ${id}`);
+
+        try {
+            const queryString = `
+              query(func: eq(id,${id})) {
+                uid
+                id
+                name
+                elo
+                elodata {
+                  uid
+                  timestamp
+                  elo
+                }
+              }
+            `;
+            const req = new dgraph.Request();
+            req.setQuery(queryString);
+            req.setCommitNow(true);
+            const result = (await this.client.newTxn().doRequest(req)).getJson().query[0];
+
+            const twoWeeksAgo: Date = new Date();
+            twoWeeksAgo.setDate(twoWeeksAgo.getDate() - 14);
+            const lastTwoWeeksElo = result.elodata.filter(e => {
+                const eloDate = new Date(e.timestamp);
+                return eloDate > twoWeeksAgo;
+            }).map(e => e.elo); 
+
+            const minElo = Math.min(...lastTwoWeeksElo);
+            const maxElo = Math.max(...lastTwoWeeksElo);
+            const nowElo = result.elo;
+
+            return (minElo + maxElo + nowElo)/3.;
+
+        } catch(e) {
+            console.log("Query unsuccessful");
+            if (e === dgraph.ERR_ABORTED) {
+                console.log("Transaction aborted.");
+            } else {
+                throw e;
+            }
+        }       
     }
 }

@@ -33,4 +33,8 @@ export class MockDatabaseService {
         this.logger.verbose(`Saving player ${deltaP.playerId} with new salary ${deltaP.newSalary}, 
                         skill group change ${deltaP.sgDelta}, and stiffness ${deltaP.degreeOfStiffness}`);
     }
+
+    async getSalaryEloByPlayerId(pid: number): Promise<number> {
+        return 1500.;
+    }
 }
