@@ -36,7 +36,7 @@ const match1: MatchSummary = {
 }
 
 const match2: MatchSummary = {
-    id: 1,
+    id: 2,
     orangeWon: true,
     scoreOrange: 2,
     scoreBlue: 1,
@@ -71,7 +71,7 @@ const match2: MatchSummary = {
 }
 
 const match3: MatchSummary = {
-    id: 1,
+    id: 3,
     orangeWon: true,
     scoreOrange: 2,
     scoreBlue: 1,

@@ -1,5 +1,7 @@
 # Search (index) predicates, outside of namespace
-id: int @index(int) .
+pid: int @index(int) .
+rid: int @index(int) .
+sid: int @index(int) .
 name: string @index(exact, term) @lang .
 timestamp: datetime @index(day) .
 numrounds: int @index(int) .
@@ -42,6 +44,8 @@ type Player {
     Player.name
     Player.elo
     Player.elodata
+    Player.skillGroup
+    Player.salary
 }
 
 type EloDatum {

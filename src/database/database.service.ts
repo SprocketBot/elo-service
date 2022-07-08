@@ -26,7 +26,7 @@ export class DatabaseService {
         const txn = this.client.newTxn();
         try {
             const query = `{
-                                find_player(func: eq(id, ${id})) {
+                                find_player(func: eq(pid, ${id})) {
                                     name
                                     id
                                     elo
@@ -34,6 +34,7 @@ export class DatabaseService {
                             }`;
             const result = await txn.query(query);
             await txn.commit();
+            this.logger.verbose(`Getting elo for player ${id}: ${result.getJson().find_player[0].elo}.`);
             return result.getJson().find_player[0].elo;
         } catch (e) {
             console.log("Query unsuccessful");
@@ -52,7 +53,7 @@ export class DatabaseService {
         const txn = this.client.newTxn();
         try {
             const query = `{
-                                find_player(func: eq(id, ${id})) {
+                                find_player(func: eq(pid, ${id})) {
                                     uid
                                     id
                                     name
@@ -142,11 +143,11 @@ export class DatabaseService {
         try {
             // Get the UID of the player we're modifying
             let player = (await this.getPlayerById(id)).find_player[0];
-            this.logger.verbose(`Player object from DB: ${JSON.stringify(player)}`);
             const puid: string = player.uid;
 
             // Check for null elodata in the query
             let elos: Array<any> = player.elodata ?? [];
+            player.elodata = player.elodata ?? [];
 
             // Create the new elo datum
             const ed = {
@@ -156,27 +157,24 @@ export class DatabaseService {
                 player: puid,
                 previous: {}
             }
-            this.logger.verbose(`Local elodatum: ${JSON.stringify(ed)}`)
 
             // Send it to the DB
             const mu = new dgraph.Mutation();
             mu.setSetJson(ed);
             const txn = this.client.newTxn();
             const result = await txn.mutate(mu);
-            this.logger.verbose(`UIDs map for mutation: ${JSON.stringify(result.getUidsMap())}`);
             const newElo: string = result.getUidsMap().arr_[0][1];
             await txn.commit();
 
             // We now use the resulting UID to get the datum we just saved back
             // from the DB
             const eloObject = (await this.getEloDatumByUid(newElo)).find_elo[0];
-            this.logger.verbose(`New Elo Datum object: ${JSON.stringify(eloObject)}`);
 
             // Now that the datum is saved, add it to the player's ELO history
             // First, find which item in the history list is the latest (it
             // should have no 'next' field)
             let lastDatumIndex = 0;
-            while (lastDatumIndex < player.elodata.length) {
+            while (player.elodata && lastDatumIndex < player.elodata.length) {
                 if (player.elodata[lastDatumIndex].next) {
                     lastDatumIndex += 1;
                 } else {
@@ -195,7 +193,6 @@ export class DatabaseService {
 
             // Make sure to update the player's elo with the new value
             player.elo = eloObject.elo;
-            this.logger.verbose(`Player after local mutation: ${JSON.stringify(player)}`)
 
             // Send the new player object back to the DB
             // Note that this also updates the two elo data in question!
@@ -206,14 +203,12 @@ export class DatabaseService {
             req.setCommitNow(true);
             await this.client.newTxn().doRequest(req);
 
-            // This is just for verification that the mutation worked. 
-            const newPlayer = (await this.getPlayerById(id)).find_player[0];
-            this.logger.verbose(`Player is now ${JSON.stringify(newPlayer)}`);
-            this.logger.verbose(`Transaction committed. Mutation successful`);
+            this.logger.verbose(`Transaction committed. Player elo change successful`);
 
             return eloObject.uid;
         } catch (e) {
-            console.log("Query unsuccessful");
+            this.logger.verbose("Player elo change unsuccessful");
+            this.logger.verbose(`Attempted to save ${elo} for player ${id}`);
             if (e === dgraph.ERR_ABORTED) {
                 console.log("Transaction aborted.");
             } else {
@@ -226,20 +221,19 @@ export class DatabaseService {
         this.logger.verbose(`Getting all players in skill group ${sg}`);
 
         try {
-            const queryString = `
+            const queryString = `{
               query(func: eq(skillGroup, ${sg})) {
-                uid
-                id
+                pid
                 name
                 elo
-              }
+              }}
             `;
-            const req = new dgraph.Request();
-            req.setQuery(queryString);
-            req.setCommitNow(true);
-            return (await this.client.newTxn().doRequest(req)).getJson().query;
+            const txn = this.client.newTxn();
+            const queryResult = (await txn.query(queryString)).getJson();
+            await txn.commit();
+            return queryResult.query;
         } catch (e) {
-            console.log("Query unsuccessful");
+            console.log("Could not get players in skill group.");
             if (e === dgraph.ERR_ABORTED) {
                 console.log("Transaction aborted.");
             } else {
@@ -250,24 +244,23 @@ export class DatabaseService {
     }
 
     async setSkillGroupAndSalary(deltaP: SalaryPayloadItem): Promise<void> {
-        this.logger.verbose(`Saving player ${deltaP.playerId} with new salary ${deltaP.newSalary}, 
-                        skill group change ${deltaP.sgDelta}, and stiffness ${deltaP.degreeOfStiffness}`);
+        this.logger.verbose(`Saving player ${deltaP.playerId} with new salary ${deltaP.newSalary}, skill group change ${deltaP.sgDelta}, and stiffness ${deltaP.degreeOfStiffness}`);
 
         try {
             const player = (await this.getPlayerById(deltaP.playerId)).find_player[0];
             const newSkillGroup = player.skillGroup + deltaP.sgDelta;
             const mu = new dgraph.Mutation();
-            mu.setSetNquads(`${player.uid} <salary> "${deltaP.newSalary}"`);
+            mu.setSetNquads(`<${player.uid}> <salary> "${deltaP.newSalary}" .`);
 
             const mu2 = new dgraph.Mutation();
-            mu2.setSetNquads(`${player.uid} <skillGroup> "${newSkillGroup}"`)
+            mu2.setSetNquads(`<${player.uid}> <skillGroup> "${newSkillGroup}" .`)
 
             const req = new dgraph.Request();
             req.setMutationsList([mu, mu2]);
             req.setCommitNow(true);
             await this.client.newTxn().doRequest(req);
         } catch (e) {
-            console.log("Query unsuccessful");
+            console.log("Could not set skill group and salary for player.");
             if (e === dgraph.ERR_ABORTED) {
                 console.log("Transaction aborted.");
             } else {
@@ -280,8 +273,8 @@ export class DatabaseService {
         this.logger.verbose(`Getting salary Elo for player ${id}`);
 
         try {
-            const queryString = `
-              query(func: eq(id,${id})) {
+            const queryString = `{
+              find_salaryElo(func: eq(pid, ${id})) {
                 uid
                 id
                 name
@@ -291,12 +284,12 @@ export class DatabaseService {
                   timestamp
                   elo
                 }
-              }
+              }}
             `;
             const req = new dgraph.Request();
             req.setQuery(queryString);
             req.setCommitNow(true);
-            const result = (await this.client.newTxn().doRequest(req)).getJson().query[0];
+            const result = (await this.client.newTxn().doRequest(req)).getJson().find_salaryElo[0];
 
             const twoWeeksAgo: Date = new Date();
             twoWeeksAgo.setDate(twoWeeksAgo.getDate() - 14);
@@ -312,7 +305,7 @@ export class DatabaseService {
             return (minElo + maxElo + nowElo) / 3.;
 
         } catch (e) {
-            console.log("Query unsuccessful");
+            console.log(`Could not get salary elo for player ${id}`);
             if (e === dgraph.ERR_ABORTED) {
                 console.log("Transaction aborted.");
             } else {
@@ -322,23 +315,25 @@ export class DatabaseService {
     }
 
     async saveRoundWithEloDatum(gameStats: MatchSummary, uids: Array<string>): Promise<string> {
-        this.logger.verbose(`Saving round stats for round ${gameStats.id}`);
+        //this.logger.verbose(`Saving round stats for round ${gameStats.id}`);
 
         try {
             const orangeUids = await Promise.all(gameStats.orange.map(async o => (await this.getPlayerById(o.id)).find_player[0].uid));
             const blueUids = await Promise.all(gameStats.blue.map(async b => (await this.getPlayerById(b.id)).find_player[0].uid));
+            //this.logger.verbose(`Uids in save round: ${JSON.stringify(uids)}, ${JSON.stringify(orangeUids)}, ${JSON.stringify(blueUids)}`);
             const uidsJsonObject = uids.map(uid => { uid: uid });
             const orangeJsonObject = orangeUids.map(uid => { uid: uid });
             const blueJsonObject = blueUids.map(uid => { uid: uid });
+            //this.logger.verbose(`Resulting JSON objects: ${JSON.stringify(uidsJsonObject)}, ${JSON.stringify(orangeJsonObject)}, ${JSON.stringify(blueJsonObject)}`);
             const roundInput = {
                 id: gameStats.id,
                 timestamp: new Date(),
                 orangeWon: gameStats.orangeWon,
                 scoreOrange: gameStats.scoreOrange,
                 scoreBlue: gameStats.scoreBlue,
-                elodata: uidsJsonObject,
-                blue: blueJsonObject,
-                orange: orangeJsonObject
+                elodata: {},
+                blue: {},
+                orange: {}
             }
 
             const mu = new dgraph.Mutation();
@@ -347,9 +342,11 @@ export class DatabaseService {
             req.setMutationsList([mu]);
             req.setCommitNow(true);
             const result = await this.client.newTxn().doRequest(req);
-            return result.getUidsMap()._arr[0];
+            // this.logger.verbose(`Got ${JSON.stringify(result.getUidsMap())} from round save`);
+            // this.logger.verbose(`Returning Uid ${result.getUidsMap().arr_[0][1]}`);
+            return result.getUidsMap().arr_[0][1];
         } catch (e) {
-            console.log("Query unsuccessful");
+            console.log("Round save mutation unsuccessful.");
             if (e === dgraph.ERR_ABORTED) {
                 console.log("Transaction aborted.");
             } else {
@@ -367,7 +364,7 @@ export class DatabaseService {
                 id: seriesStats.id,
                 timestamp: new Date(),
                 numrounds: uids.length,
-                rounds: uids.map(uid => { uid: uid })
+                rounds: {} // uids.map(uid => { uid: uid })
             }
 
             const mu = new dgraph.Mutation();
@@ -376,7 +373,7 @@ export class DatabaseService {
             req.setMutationsList([mu]);
             req.setCommitNow(true);
             const result = await this.client.newTxn().doRequest(req);
-            return result.getUidsMap()._arr[0];
+            return result.getUidsMap().arr_[0][1];
         } catch (e) {
             console.log("Query unsuccessful");
             if (e === dgraph.ERR_ABORTED) {

@@ -23,9 +23,9 @@ export class MockDatabaseService {
 
     getPlayersInSkillGroup(sg: SkillGroups): Array<Player> {
         return new Array(
-            {id: 1},
-            {id: 2},
-            {id: 3},
+            {pid: 1},
+            {pid: 2},
+            {pid: 3},
         );
     }
 

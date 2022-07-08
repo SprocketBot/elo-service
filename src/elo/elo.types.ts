@@ -47,7 +47,7 @@ export interface SalaryPayloadItem {
 }
 
 export interface Player {
-    id: number;
+    pid: number;
 }
 
 export interface PlayerSummary {

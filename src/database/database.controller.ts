@@ -18,14 +18,4 @@ export class DatabaseController {
     actualHello() : string {
         return "Hello from the database!";
     }
-
-    @Get('/seriesTest')
-    async doSeriesTest(): Promise<void> {
-
-    }
-
-    @Get('/rankoutTest')
-    async doRankoutTest(): Promise<void> {
-
-    }
 }
