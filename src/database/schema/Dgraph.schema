@@ -31,12 +31,19 @@ Round.scoreOrange: int .
 Round.scoreBlue: int .
 Round.orangeWon: bool .
 Round.id: int @index(int) .
+Round.gameMode: int @index(int) .
+Round.isScrim: bool .
 Round.timestamp: datetime @index(day) .
 
 Series.id: int @index(int) .
 Series.timestamp: datetime @index(day) .
 Series.rounds: [uid] .
 Series.numrounds: int .
+
+PlayerStats.id: int @index(int) .
+PlayerStats.player: uid .
+PlayerStats.team: int @index(int) .
+PlayerStats.mvpr: float .
 
 # Types
 type Player {
@@ -65,6 +72,13 @@ type Round {
     Round.scoreBlue
     Round.orangeWon
     Round.elodata
+}
+
+type PlayerStats {
+    PlayerStats.id
+    PlayerStats.player
+    PlayerStats.team
+    PlayerStats.mvpr
 }
 
 type Series {

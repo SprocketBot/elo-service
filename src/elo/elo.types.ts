@@ -35,6 +35,7 @@ export enum DegreeOfStiffness {
 }
 
 export interface RankoutPayload {
+    newSalary: number;
     sgDelta: number;
     degreeOfStiffness: DegreeOfStiffness;
 }
@@ -44,6 +45,11 @@ export interface SalaryPayloadItem {
     newSalary: number;
     sgDelta: number;
     degreeOfStiffness: DegreeOfStiffness;
+}
+
+export interface SalaryJobPayload {
+    jobType: string,
+    data: Array<Array<SalaryPayloadItem>>
 }
 
 export interface Player {

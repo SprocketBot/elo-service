@@ -1,9 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { MatchSummary, SalaryPayloadItem, SeriesStatsPayload, SkillGroups } from '../elo/elo.types';
+import { GameMode, MatchSummary, SalaryPayloadItem, SeriesStatsPayload, SkillGroups } from '../elo/elo.types';
 import { Player } from '../elo/elo.types';
 import { PlayerEloRepository } from './repositories/playerElo.repository';
-import dgraph, { DgraphClient, DgraphClientStub, Txn } from 'dgraph-js';
-import { time } from 'console';
+import dgraph, { DgraphClient, DgraphClientStub } from 'dgraph-js';
 
 @Injectable()
 export class DatabaseService {
@@ -314,26 +313,25 @@ export class DatabaseService {
         }
     }
 
-    async saveRoundWithEloDatum(gameStats: MatchSummary, uids: Array<string>): Promise<string> {
-        //this.logger.verbose(`Saving round stats for round ${gameStats.id}`);
+    async saveRoundWithEloDatum(gameStats: MatchSummary, uids: Array<string>, gameMode: GameMode, isScrim: boolean): Promise<string> {
+        this.logger.verbose(`Saving round stats for round ${gameStats.id}`);
 
         try {
-            const orangeUids = await Promise.all(gameStats.orange.map(async o => (await this.getPlayerById(o.id)).find_player[0].uid));
-            const blueUids = await Promise.all(gameStats.blue.map(async b => (await this.getPlayerById(b.id)).find_player[0].uid));
-            //this.logger.verbose(`Uids in save round: ${JSON.stringify(uids)}, ${JSON.stringify(orangeUids)}, ${JSON.stringify(blueUids)}`);
-            const uidsJsonObject = uids.map(uid => { uid: uid });
-            const orangeJsonObject = orangeUids.map(uid => { uid: uid });
-            const blueJsonObject = blueUids.map(uid => { uid: uid });
-            //this.logger.verbose(`Resulting JSON objects: ${JSON.stringify(uidsJsonObject)}, ${JSON.stringify(orangeJsonObject)}, ${JSON.stringify(blueJsonObject)}`);
+            const uidsJsonObject = uids.map(uid => { return {uid: uid}; });
+            const orangeJsonObject = gameStats.orange;
+            const blueJsonObject = gameStats.blue;
+            this.logger.verbose(`Resulting JSON objects: ${JSON.stringify(uidsJsonObject)}, ${JSON.stringify(orangeJsonObject)}, ${JSON.stringify(blueJsonObject)}`);
             const roundInput = {
                 id: gameStats.id,
                 timestamp: new Date(),
+                gameMode: gameMode,
+                isScrim: isScrim,
                 orangeWon: gameStats.orangeWon,
                 scoreOrange: gameStats.scoreOrange,
                 scoreBlue: gameStats.scoreBlue,
-                elodata: {},
-                blue: {},
-                orange: {}
+                elodata: uidsJsonObject,
+                blue: blueJsonObject,
+                orange: orangeJsonObject 
             }
 
             const mu = new dgraph.Mutation();
@@ -342,8 +340,6 @@ export class DatabaseService {
             req.setMutationsList([mu]);
             req.setCommitNow(true);
             const result = await this.client.newTxn().doRequest(req);
-            // this.logger.verbose(`Got ${JSON.stringify(result.getUidsMap())} from round save`);
-            // this.logger.verbose(`Returning Uid ${result.getUidsMap().arr_[0][1]}`);
             return result.getUidsMap().arr_[0][1];
         } catch (e) {
             console.log("Round save mutation unsuccessful.");

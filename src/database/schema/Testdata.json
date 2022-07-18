@@ -91,26 +91,49 @@
             "timestamp": "2022-07-05T00:00:00Z",
             "orange": [
                 {
-                    "uid":"_:Code"
+                    "id": 1,
+                    "player":"_:Code",
+                    "team": 0,
+                    "mvpr": 2.65
                 },
                 {
-                    "uid":"_:Nigel"
+                    "id": 2,
+                    "player":"_:Nigel",
+                    "team": 0,
+                    "mvpr": 2.5
                 }
             ],
             "blue": [
                 {
-                    "uid":"_:Shuckle"
+                    "id": 3,
+                    "player":"_:Shuckle",
+                    "team": 1,
+                    "mvpr": 3.75
                 },
                 {
-                    "uid":"_:Hyper"
+                    "id": 4,
+                    "player":"_:Hyper",
+                    "team": 1,
+                    "mvpr": 1.2
                 }
             ],
             "scoreOrange": 4,
             "scoreBlue": 3,
             "orangeWon": true,
+            "gameMode": 0,
+            "isScrim": true,
             "elodata": [
                 {
+                    "uid": "_:ed"
+                },
+                {
                     "uid": "_:ed1"
+                },
+                {
+                    "uid": "_:ed2"
+                },
+                {
+                    "uid": "_:ed3"
                 }
             ]
         },

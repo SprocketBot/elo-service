@@ -43,26 +43,33 @@ export const salaryLookup: Map<SkillGroups, Map<number, number>> = new Map<Skill
     ])]
 ]);
 
+export const newElosForRankouts: Map<SkillGroups, [number, number]> = new Map<SkillGroups, [number, number]>([
+    [SkillGroups.FOUNDATION, [1199, 1651]],
+    [SkillGroups.ACADEMY, [1349, 1601]],
+    [SkillGroups.CHAMPION, [1349, 1601]],
+    [SkillGroups.MASTER, [1349, 1601]],
+    [SkillGroups.PREMIER, [1324, 1651]]
+])
 export const skillGroupUpThresholds: Map<SkillGroups, number> = new Map<SkillGroups, number>([
-    [SkillGroups.FOUNDATION, 1750],
-    [SkillGroups.ACADEMY, 1750],
-    [SkillGroups.CHAMPION, 1750],
-    [SkillGroups.MASTER, 1750],
+    [SkillGroups.FOUNDATION, 1700],
+    [SkillGroups.ACADEMY, 1700],
+    [SkillGroups.CHAMPION, 1700],
+    [SkillGroups.MASTER, 1700],
     [SkillGroups.PREMIER, 3000]
 ]);
 
 export const skillGroupDownThresholds: Map<SkillGroups, number> = new Map<SkillGroups, number>([
-    [SkillGroups.FOUNDATION, 1250],
-    [SkillGroups.ACADEMY, 1250],
-    [SkillGroups.CHAMPION, 1250],
-    [SkillGroups.MASTER, 1250],
-    [SkillGroups.PREMIER, 1250]
+    [SkillGroups.FOUNDATION, 0],
+    [SkillGroups.ACADEMY, 1200],
+    [SkillGroups.CHAMPION, 1200],
+    [SkillGroups.MASTER, 1200],
+    [SkillGroups.PREMIER, 1200]
 ]);
 
 export const skillGroupSoftDownThresholds: Map<SkillGroups, number> = new Map<SkillGroups, number>([
-    [SkillGroups.FOUNDATION, 1350],
-    [SkillGroups.ACADEMY, 1350],
-    [SkillGroups.CHAMPION, 1350],
-    [SkillGroups.MASTER, 1350],
-    [SkillGroups.PREMIER, 1350]
+    [SkillGroups.FOUNDATION, 1300],
+    [SkillGroups.ACADEMY, 1300],
+    [SkillGroups.CHAMPION, 1300],
+    [SkillGroups.MASTER, 1300],
+    [SkillGroups.PREMIER, 1300]
 ]);
