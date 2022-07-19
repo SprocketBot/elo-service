@@ -41,8 +41,7 @@ export class EloService {
         return tempElo;
     }
 
-    async processRound(gs: MatchSummary, gameMode: GameMode, isScrim: boolean): Promise<string> {
-        const allPlayers = [...gs.orange.map(p => p.id), ...gs.blue.map(p => p.id)];
+    async calcNewElosForRound(gs: MatchSummary, gameMode: GameMode, isScrim: boolean): Promise<number[]> {
         const orangeElos = await Promise.all(gs.orange.map(async p => await this.dbService.getEloByPlayerId(p.id)));
         const blueElos = await Promise.all(gs.blue.map(async p => await this.dbService.getEloByPlayerId(p.id)));
         const avgOrangeElo = orangeElos.reduce((a, b) => a + b, 0) / orangeElos.length || 0;
@@ -76,6 +75,13 @@ export class EloService {
         this.logger.verbose(`Using inputs for elo calcs: ${JSON.stringify(inputs)}`);
         const newElos = inputs.map(i => this.newPlayerElo(i));
         this.logger.verbose(`New elos for round: ${JSON.stringify(newElos)}`)
+
+        return newElos;
+    }
+
+    async processRound(gs: MatchSummary, gameMode: GameMode, isScrim: boolean): Promise<string> {
+        const allPlayers = [...gs.orange.map(p => p.id), ...gs.blue.map(p => p.id)];
+        const newElos = await this.calcNewElosForRound(gs, gameMode, isScrim);
 
         // And save them to the database
         let edUIDs: Array<string> = [];
@@ -208,42 +214,70 @@ export class EloService {
         return await this.recalcNCPs(job.data.replayIds, job.data.isNcp);
     }
 
-    async recalcNCPs(replayIds: number[], isNcp: boolean) {
-        this.logger.verbose(`Finding connected replays...`);
+    async recalcNCPs(roundIds: number[], isNcp: boolean) {
+        const r = Math.floor(Math.random()*10000);
+        this.logger.verbose(`Finding connected rounds...`);
 
-        // const connectedReplayIds = await this.eloDbService.getConnectedReplayIds(replayIds);
-        // this.logger.verbose(`Found ${connectedReplayIds.length} connected replays...`);
+        const connectedRoundIds = await this.dbService.getConnectedRounds(roundIds);
+        this.logger.verbose(`Found ${connectedRoundIds.length} connected rounds...`);
 
-        // for (const replay of replays) {
-        //     if (replay.isDummy) continue;
+        if (isNcp) {
+            // Do the actual NCP: set Elo from these rounds to their previous values.
+            for (const roundId of roundIds) {
+                // Set elo connected to this roundId to their previous node elo, removing any affect on elo from this round
+                const roundAndEloData = await this.dbService.getRoundWithEloData(roundId);
 
-        //     // Set elo connected to this replayId to their previous node elo, removing any affect on elo from this replay
-        //     const batchEloData = await this.eloDbService.getBatchEloDataByReplayId(replay.id, ["previousNode"]);
+                for (const ed of roundAndEloData.elodata) {
+                    if (!ed.previous) throw new Error(`Error setting roundId=${roundId} to NCP because related EloData with id=${ed.uid} has no previous node.`);
+                    await this.dbService.setElo(ed.uid, ed.previous.elo);
+                }
+            }
+        } else {
+            // Add roundIds to connectedRoundIds
+            connectedRoundIds.unshift(...roundIds);
+        }
 
-        //     for (const ed of batchEloData.values()) {
-        //         if (!ed.previousNode) throw new Error(`Error setting replayId=${replay.id} to NCP because related EloData with id=${ed.id} has no previous node.`);
-        //         ed.elo = ed.previousNode.elo;
-        //         await this.eloDbService.updateEloData({elo: ed.previousNode.elo}, ed.id);
-        //     }
-        // }
-        // this.logger.verbose(`(${r}) Processing connected replays...`);
+        this.logger.verbose(`(${r}) Processing connected rounds...`);
 
-        // // For each connected replayId
-        // for (const rId of connectedReplayIds) {
-        //     this.logger.verbose(`(${r}) Processing replayId=${rId}...`);
+        // For each connected roundId
+        for (const rId of connectedRoundIds) {
+            this.logger.verbose(`(${r}) Processing roundId=${rId}...`);
 
-        //     const batchEloData = await this.eloDbService.getBatchEloDataByReplayId(rId);
-        //     const newBatchEloData = await this.calculatePlayerElos(rId, true);
+            // This elo service process will be different than that from MLEDB
+            // First, get the MatchSummary object from the DB, along with
+            // GameMode and IsScrim
+            const roundMetadata = await this.dbService.getRoundMetadataById(rId);
+            const gs: MatchSummary = {
+                id: roundMetadata.id,
+                orangeWon: roundMetadata.orangeWon,
+                scoreOrange: roundMetadata.scoreOrange,
+                scoreBlue: roundMetadata.scoreBlue,
+                blue: roundMetadata.blue,
+                orange: roundMetadata.orange
+            };
 
-        //     // Reassign the elo on each EloData to the new calculated Elo
-        //     for (const ed of batchEloData.values()) {
-        //         const newElo = newBatchEloData.get(ed.player.id);
-        //         if (!newElo) throw new Error(`Error reassigning Elo for playerId=${ed.player.id} on replayId=${rId} when marking replayIds=[${replayIds.join(", ")}] as ncp=${isNcp}.`);
-        //         await this.eloDbService.updateEloData({elo: newElo.elo}, ed.id);
-        //     }
-        // }
+            const roundEloData = await this.dbService.getRoundWithEloData(rId);
 
-        this.logger.verbose(`End markReplaysNcp`);
+            // Next, call calcNewElosForRound to, well, get the new elos for
+            // this round for each player
+            const newElos = await this.calcNewElosForRound(gs, roundMetadata.gameMode, roundMetadata.isScrim);
+            const allPlayers = [...gs.orange.map(p => p.id), ...gs.blue.map(p => p.id)];
 
+            let edUids: string[] = [];
+            for (const player of allPlayers) {
+                for (const ed of roundEloData.elodata) {
+                    if (ed.player.pid === player) {
+                        edUids.push(ed.uid);
+                    }
+                }
+            }
+
+            let i: number;
+            for (i=0; i<edUids.length; i++) {
+                await this.dbService.setElo(edUids[i], newElos[i]);
+            }
+        }
+
+        this.logger.verbose(`${r} End recalcNcps`);
     }
 }

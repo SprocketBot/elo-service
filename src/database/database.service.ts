@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { GameMode, MatchSummary, SalaryPayloadItem, SeriesStatsPayload, SkillGroups } from '../elo/elo.types';
-import { Player } from '../elo/elo.types';
+import { EloData, GameMode, MatchSummary, SalaryPayloadItem, SeriesStatsPayload, SkillGroups } from '../elo/elo.types';
+import { Player, Round, RoundMetadata} from '../elo/elo.types';
 import { PlayerEloRepository } from './repositories/playerElo.repository';
 import dgraph, { DgraphClient, DgraphClientStub } from 'dgraph-js';
 
@@ -216,6 +216,27 @@ export class DatabaseService {
         }
     }
 
+    async setElo(uid: string, elo: number): Promise<void> {
+        this.logger.verbose(`Saving elo ${elo} to elo datum ${uid}`);
+
+        try {
+            const mu = new dgraph.Mutation();
+            mu.setSetNquads(`<${uid}> <elo> "${elo}" .`);
+
+            const req = new dgraph.Request();
+            req.setMutationsList([mu]);
+            req.setCommitNow(true);
+            await this.client.newTxn().doRequest(req);
+        } catch (e) {
+            console.log(`Could not set elo for datum ${uid}.`);
+            if (e === dgraph.ERR_ABORTED) {
+                console.log("Transaction aborted.");
+            } else {
+                throw e;
+            }
+        }
+    }
+
     async getPlayersInSkillGroup(sg: SkillGroups): Promise<Array<Player>> {
         this.logger.verbose(`Getting all players in skill group ${sg}`);
 
@@ -380,4 +401,155 @@ export class DatabaseService {
         }
 
     }
+
+    async getRoundWithEloData(roundId: number): Promise<Round> {
+        this.logger.verbose(`Getting EloData for round ${roundId}`);
+
+        try {
+            const queryString = `{
+              find_elodata(func: eq(pid, ${roundId})) {
+                uid
+                id
+                elodata {
+                  uid
+                  timestamp
+                  player {
+                    uid
+                    id
+                  }
+                  elo
+                  next
+                  previous {
+                    uid
+                    elo
+                  }
+                }
+              }}
+            `;
+            const req = new dgraph.Request();
+            req.setQuery(queryString);
+            req.setCommitNow(true);
+            const result = (await this.client.newTxn().doRequest(req)).getJson().find_elodata[0];
+
+            this.logger.verbose(`Received ${JSON.stringify(result)}`);
+            return result;
+        } catch (e) {
+            console.log(`Could not get elo data for round ${roundId}`);
+            if (e === dgraph.ERR_ABORTED) {
+                console.log("Transaction aborted.");
+            } else {
+                throw e;
+            }
+        }
+
+    }
+
+    async getRoundFromEloData(uid: string): Promise<Round> {
+        this.logger.verbose(`Getting round for EloData ${uid}`);
+
+        try {
+            const queryString = `{
+              find_round(func: uid(${uid})) {
+                uid
+                id
+                round {
+                  uid
+                  id
+                }
+              }}
+            `;
+            const req = new dgraph.Request();
+            req.setQuery(queryString);
+            req.setCommitNow(true);
+            const result = (await this.client.newTxn().doRequest(req)).getJson().find_round[0];
+
+            this.logger.verbose(`Received ${JSON.stringify(result)}`);
+            return result.round;
+        } catch (e) {
+            console.log(`Could not get round for elo data ${uid}`);
+            if (e === dgraph.ERR_ABORTED) {
+                console.log("Transaction aborted.");
+            } else {
+                throw e;
+            }
+        }
+    }
+
+    async getRoundMetadataById(roundId: number): Promise<RoundMetadata> {
+        this.logger.verbose(`Getting Metadata for round ${roundId}`);
+
+        try {
+            const queryString = `{
+              find_roundMetadata(func: eq(rid, ${roundId})) {
+                uid
+                id
+                orangeWon
+                scoreOrange
+                scoreBlue
+                blue {
+                    id
+                    player
+                    team
+                    mvpr
+                }
+                orange {
+                    id
+                    player
+                    team
+                    mvpr
+                }
+                gameMode
+                isScrim
+              }}
+            `;
+            const req = new dgraph.Request();
+            req.setQuery(queryString);
+            req.setCommitNow(true);
+            const result = (await this.client.newTxn().doRequest(req)).getJson().find_roundMetadata[0];
+
+            this.logger.verbose(`Received ${JSON.stringify(result)}`);
+            return result;
+        } catch (e) {
+            console.log(`Could not get elo data for round ${roundId}`);
+            if (e === dgraph.ERR_ABORTED) {
+                console.log("Transaction aborted.");
+            } else {
+                throw e;
+            }
+        }
+    }
+
+    async getConnectedRounds(roundIds: number[]): Promise<number[]> {
+        const connectedSet = new Set<number>();
+
+        const recurse = async (rId: number) => {
+            if (connectedSet.has(rId)) return;
+            else connectedSet.add(rId);
+
+            // get the next nodes of this round
+            // first, get this round from the DB along with its elo data
+            const thisRound = await this.getRoundWithEloData(rId);
+
+            // for each elodata->next, get *that* round ID
+            for (const ed of thisRound.elodata) {
+                const next = await this.getRoundFromEloData(ed.next.uid);
+
+                // then recurse
+                await recurse(next.id);
+            }
+
+        }
+
+        for (const roundId of roundIds) {
+            await recurse(roundId);
+        }
+
+        // Don't include given roundIds in connected set
+        for (const roundId of roundIds) {
+            connectedSet.delete(roundId);
+        }
+
+        return Array.from(connectedSet).sort((r1, r2) => r1 - r2);
+    }
+
 }

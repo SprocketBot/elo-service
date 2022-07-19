@@ -56,6 +56,18 @@ export interface Player {
     pid: number;
 }
 
+export interface RoundMetadata {
+    uid: string;
+    id: number;
+    orangeWon: boolean;
+    scoreOrange: number;
+    scoreBlue: number;
+    gameMode: GameMode;
+    isScrim: boolean;
+    blue: Array<PlayerSummary>;
+    orange: Array<PlayerSummary>;
+}
+
 export interface PlayerSummary {
     id: number;
     name: string;
@@ -80,3 +92,17 @@ export interface SeriesStatsPayload {
     gameStats: Array<MatchSummary>;
 }
 
+export interface EloData {
+    uid: string;
+    id: number;
+    elo: number;
+    player: Player;
+    next: EloData | undefined;
+    previous: EloData | undefined;
+    timestamp: Date;
+}
+
+export interface Round {
+    id: number;
+    elodata: EloData[];
+}
