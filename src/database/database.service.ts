@@ -82,7 +82,7 @@ export class DatabaseService {
         }
     }
 
-    async getEloDatum(ts: Date): Promise<any> {
+    async getEloDatumByTimestamp(ts: Date): Promise<any> {
         // TODO: Refactor these methods to put boilerplate in its own wrapper method.
         const txn = this.client.newTxn();
         try {
@@ -110,15 +110,25 @@ export class DatabaseService {
     }
 
     async getEloDatumByUid(uid: string): Promise<any> {
-        // TODO: Refactor these methods to put boilerplate in its own wrapper method.
+        // TODO: Refactor these methods to put boilerplate in its own wrapper
+        // method.
+        this.logger.verbose(`Getting EloDatum ${uid}`);
         const txn = this.client.newTxn();
         try {
             const query = `{
                                 find_elo(func: uid("${uid}")) {
                                     uid
-                                    elo
-                                    next
-                                    previous
+                                    EloDatum.elo
+                                    EloDatum.timestamp
+                                    EloDatum.player
+                                    EloDatum.next {
+                                        uid
+                                        EloDatum.elo
+                                    }
+                                    EloDatum.previous {
+                                        uid
+                                        EloDatum.elo
+                                    }
                                 }
                             }`;
             const result = await txn.query(query);
@@ -151,10 +161,10 @@ export class DatabaseService {
             // Create the new elo datum
             const ed = {
                 uid: "_:ed1",
-                timestamp: new Date(),
-                elo: elo,
-                player: puid,
-                previous: {}
+                "EloDatum.timestamp": new Date(),
+                "EloDatum.elo": elo,
+                "EloDatum.player": puid,
+                "EloDatum.previous": {}
             }
 
             // Send it to the DB
@@ -216,12 +226,12 @@ export class DatabaseService {
         }
     }
 
-    async setElo(uid: string, elo: number): Promise<void> {
+    async setEloByUid(uid: string, elo: number): Promise<void> {
         this.logger.verbose(`Saving elo ${elo} to elo datum ${uid}`);
 
         try {
             const mu = new dgraph.Mutation();
-            mu.setSetNquads(`<${uid}> <elo> "${elo}" .`);
+            mu.setSetNquads(`<${uid}> <EloDatum.elo> "${elo}" .`);
 
             const req = new dgraph.Request();
             req.setMutationsList([mu]);
@@ -378,10 +388,10 @@ export class DatabaseService {
 
         try {
             const seriesInput = {
-                id: seriesStats.id,
-                timestamp: new Date(),
-                numrounds: uids.length,
-                rounds: {} // uids.map(uid => { uid: uid })
+                "Series.id": seriesStats.id,
+                "Series.timestamp": new Date(),
+                "Series.numrounds": uids.length,
+                "Series.rounds": uids.map(uid => { return {uid: uid}; })
             }
 
             const mu = new dgraph.Mutation();
@@ -407,21 +417,13 @@ export class DatabaseService {
 
         try {
             const queryString = `{
-              find_elodata(func: eq(pid, ${roundId})) {
+              find_elodata(func: eq(Round.id, ${roundId})) {
                 uid
-                id
-                elodata {
+                Round.rid
+                Round.elodata {
                   uid
-                  timestamp
-                  player {
+                  EloDatum.next {
                     uid
-                    id
-                  }
-                  elo
-                  next
-                  previous {
-                    uid
-                    elo
                   }
                 }
               }}
@@ -431,6 +433,15 @@ export class DatabaseService {
             req.setCommitNow(true);
             const result = (await this.client.newTxn().doRequest(req)).getJson().find_elodata[0];
 
+            this.logger.verbose(`First query received ${JSON.stringify(result)}`);
+            let newEDs = [];
+            for (const eduid of result["Round.elodata"]) {
+                const ed = (await this.getEloDatumByUid(eduid.uid)).find_elo[0];
+                newEDs.push(ed);
+            }
+
+            result.elodata = newEDs;
+            
             this.logger.verbose(`Received ${JSON.stringify(result)}`);
             return result;
         } catch (e) {
@@ -451,10 +462,9 @@ export class DatabaseService {
             const queryString = `{
               find_round(func: uid(${uid})) {
                 uid
-                id
-                round {
+                EloDatum.round {
                   uid
-                  id
+                  Round.id
                 }
               }}
             `;
@@ -464,7 +474,7 @@ export class DatabaseService {
             const result = (await this.client.newTxn().doRequest(req)).getJson().find_round[0];
 
             this.logger.verbose(`Received ${JSON.stringify(result)}`);
-            return result.round;
+            return result["EloDatum.round"];
         } catch (e) {
             console.log(`Could not get round for elo data ${uid}`);
             if (e === dgraph.ERR_ABORTED) {
@@ -480,26 +490,26 @@ export class DatabaseService {
 
         try {
             const queryString = `{
-              find_roundMetadata(func: eq(rid, ${roundId})) {
+              find_roundMetadata(func: eq(Round.id, ${roundId})) {
                 uid
-                id
-                orangeWon
-                scoreOrange
-                scoreBlue
-                blue {
-                    id
-                    player
-                    team
-                    mvpr
+                Round.id
+                Round.orangeWon
+                Round.scoreOrange
+                Round.scoreBlue
+                Round.blue {
+                    PlayerStats.id
+                    PlayerStats.player
+                    PlayerStats.team
+                    PlayerStats.mvpr
                 }
-                orange {
-                    id
-                    player
-                    team
-                    mvpr
+                Round.orange {
+                    PlayerStats.id
+                    PlayerStats.player
+                    PlayerStats.team
+                    PlayerStats.mvpr
                 }
-                gameMode
-                isScrim
+                Round.gameMode
+                Round.isScrim
               }}
             `;
             const req = new dgraph.Request();
@@ -531,11 +541,15 @@ export class DatabaseService {
             const thisRound = await this.getRoundWithEloData(rId);
 
             // for each elodata->next, get *that* round ID
-            for (const ed of thisRound.elodata) {
-                const next = await this.getRoundFromEloData(ed.next.uid);
+            for (const ed of thisRound["Round.elodata"]) {
+                this.logger.verbose(`${JSON.stringify(ed)}`);
+                const nextUid = ed["EloDatum.next"]?.uid;
+                if(nextUid) {
+                    const next = await this.getRoundFromEloData(nextUid);
 
-                // then recurse
-                await recurse(next.id);
+                    // then recurse
+                    await recurse(next["Round.id"]);
+                }
             }
 
         }

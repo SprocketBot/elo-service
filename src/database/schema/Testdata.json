@@ -2,127 +2,171 @@
     "set": [
         {
             "uid": "_:Nigel",
-            "name": "Nigel Thornbrake",
+            "Player.name": "Nigel Thornbrake",
             "dgraph.type": "Player",
-            "pid": 1,
-            "elo": 1500.0,
-            "skillGroup": 1,
-            "salary": 12.0,
-            "elodata": [{
+            "Player.id": 1,
+            "Player.elo": 1500.0,
+            "Player.skillGroup": 1,
+            "Player.salary": 12.0,
+            "Player.elodata": [{
                 "uid": "_:ed"
+            }, {
+                "uid": "_:ed4"
             }]
         },
         {
             "uid": "_:Shuckle",
-            "name": "Shuckle",
             "dgraph.type": "Player",
-            "pid": 2,
-            "elo": 1400.0,
-            "skillGroup": 1,
-            "salary": 11.5,
-            "elodata": [{
+            "Player.name": "Shuckle",
+            "Player.id": 2,
+            "Player.elo": 1400.0,
+            "Player.skillGroup": 1,
+            "Player.salary": 11.5,
+            "Player.elodata": [{
                 "uid": "_:ed1"
+            }, {
+                "uid": "_:ed5"
             }]
         },
         {
             "uid": "_:Hyper",
-            "name": "HyperCoder",
             "dgraph.type": "Player",
-            "pid": 3,
-            "elo": 1600.0,
-            "skillGroup": 2,
-            "salary": 14.0,
-            "elodata": [{
+            "Player.name": "HyperCoder",
+            "Player.id": 3,
+            "Player.elo": 1600.0,
+            "Player.skillGroup": 2,
+            "Player.salary": 14.0,
+            "Player.elodata": [{
                 "uid": "_:ed2"
+            }, {
+                "uid": "_:ed6"
             }]
         },
         {
             "uid": "_:Code",
-            "name": "CodeRedJack",
             "dgraph.type": "Player",
-            "pid": 4,
-            "elo": 1400.0,
-            "skillGroup": 1,
-            "salary": 11.0,
-            "elodata": [{
+            "Player.name": "CodeRedJack",
+            "Player.id": 4,
+            "Player.elo": 1400.0,
+            "Player.skillGroup": 1,
+            "Player.salary": 11.0,
+            "Player.elodata": [{
                 "uid": "_:ed3"
+            }, {
+                "uid": "_:ed7"
             }]
         },
         {
             "dgraph.type": "EloDatum",
             "uid": "_:ed",
-            "timestamp": "2022-07-05T00:00:00Z",
-            "player": "_:Nigel",
-            "elo": 1500.0,
-            "previous": {},
-            "next": {}
+            "EloDatum.timestamp": "2022-07-05T00:00:00Z",
+            "EloDatum.elo": 1500.0,
+            "EloDatum.player": {"uid" : "_:Nigel"},
+            "EloDatum.previous": {"uid" :_:ed4},
+            "EloDatum.next": {}
         },
         {
             "dgraph.type": "EloDatum",
             "uid": "_:ed1",
-            "timestamp": "2022-07-05T00:00:00Z",
-            "player": "_:Shuckle",
-            "elo": 1500.0,
-            "previous": {},
-            "next": {}
+            "EloDatum.timestamp": "2022-07-05T00:00:00Z",
+            "EloDatum.player": {"uid" :"_:Shuckle"},
+            "EloDatum.elo": 1500.0,
+            "EloDatum.previous": {"uid" :"_:ed5"},
+            "EloDatum.next": {}
         },
         {
             "dgraph.type": "EloDatum",
             "uid": "_:ed2",
-            "timestamp": "2022-07-05T00:00:00Z",
-            "player": "_:Hyper",
-            "elo": 1500.0,
-            "previous": {},
-            "next": {}
+            "EloDatum.timestamp": "2022-07-05T00:00:00Z",
+            "EloDatum.player": {"uid" :"_:Hyper"},
+            "EloDatum.elo": 1500.0,
+            "EloDatum.previous": {"uid" :"_:ed6"},
+            "EloDatum.next": {}
         },
         {
             "dgraph.type": "EloDatum",
             "uid": "_:ed3",
-            "timestamp": "2022-07-05T00:00:00Z",
-            "player": "_:Code",
-            "elo": 1500.0,
-            "previous": {},
-            "next": {}
+            "EloDatum.timestamp": "2022-07-05T00:00:00Z",
+            "EloDatum.player": {"uid" :"_:Code"},
+            "EloDatum.elo": 1500.0,
+            "EloDatum.previous": {"uid" :"_:ed7"},
+            "EloDatum.next": {}
+        },
+        {
+            "dgraph.type": "EloDatum",
+            "uid": "_:ed4",
+            "EloDatum.timestamp": "2022-07-05T00:00:00Z",
+            "EloDatum.player": {"uid" :"_:Nigel"},
+            "EloDatum.elo": 1400.0,
+            "EloDatum.previous": {},
+            "EloDatum.next": {"uid" :"_:ed"}
+        },
+        {
+            "dgraph.type": "EloDatum",
+            "uid": "_:ed5",
+            "EloDatum.timestamp": "2022-07-05T00:00:00Z",
+            "EloDatum.player": {"uid" :"_:Shuckle"},
+            "EloDatum.elo": 1300.0,
+            "EloDatum.previous": {},
+            "EloDatum.next": {"uid" :"_:ed2"}
+        },
+        {
+            "dgraph.type": "EloDatum",
+            "uid": "_:ed6",
+            "EloDatum.timestamp": "2022-07-05T00:00:00Z",
+            "EloDatum.player": {"uid" :"_:Hyper"},
+            "EloDatum.elo": 1700.0,
+            "EloDatum.previous": {},
+            "EloDatum.next": {"uid" :"_:ed2"}
+        },
+        {
+            "dgraph.type": "EloDatum",
+            "uid": "_:ed7",
+            "EloDatum.timestamp": "2022-07-05T00:00:00Z",
+            "EloDatum.player": {"uid" :"_:Code"},
+            "EloDatum.elo": 1800.0,
+            "EloDatum.previous": {},
+            "EloDatum.next": {"uid" :"_:ed3"}
         },
         {
             "dgraph.type": "Round",
-            "uid": "_:rd",
-            "rid": 1,
-            "timestamp": "2022-07-05T00:00:00Z",
-            "orange": [
+            "uid": "_:rd1",
+            "Round.id": 1,
+            "Round.timestamp": "2022-07-05T00:00:00Z",
+            "Round.orange": [
                 {
-                    "id": 1,
-                    "player":"_:Code",
-                    "team": 0,
-                    "mvpr": 2.65
+                    "PlayerStats.id": 1,
+                    "PlayerStats.player": {"uid" :"_:Code"},
+                    "PlayerStats.team": 0,
+                    "PlayerStats.mvpr": 2.65
                 },
                 {
-                    "id": 2,
-                    "player":"_:Nigel",
-                    "team": 0,
-                    "mvpr": 2.5
+                    "PlayerStats.id": 2,
+                    "PlayerStats.player": {"uid" :"_:Nigel"},
+                    "PlayerStats.team": 0,
+                    "PlayerStats.mvpr": 2.5
                 }
             ],
-            "blue": [
+            "Round.blue": [
                 {
-                    "id": 3,
-                    "player":"_:Shuckle",
-                    "team": 1,
-                    "mvpr": 3.75
+                    "PlayerStats.id": 3,
+                    "PlayerStats.player": {"uid" :"_:Shuckle"},
+                    "PlayerStats.team": 1,
+                    "PlayerStats.mvpr": 3.75
                 },
                 {
-                    "id": 4,
-                    "player":"_:Hyper",
-                    "team": 1,
-                    "mvpr": 1.2
+                    "PlayerStats.id": 4,
+                    "PlayerStats.player": {"uid" :"_:Hyper"},
+                    "PlayerStats.team": 1,
+                    "PlayerStats.mvpr": 1.2
                 }
             ],
-            "scoreOrange": 4,
-            "scoreBlue": 3,
-            "orangeWon": true,
-            "gameMode": 0,
-            "isScrim": true,
-            "elodata": [
+            "Round.scoreOrange": 4,
+            "Round.scoreBlue": 3,
+            "Round.orangeWon": true,
+            "Round.gameMode": 0,
+            "Round.isScrim": true,
+            "Round.elodata": [
                 {
                     "uid": "_:ed"
                 },
@@ -140,10 +184,10 @@
         {
             "dgraph.type": "Series",
             "uid": "_:s1",
-            "sid": 1,
-            "timestamp": "2022-07-05T00:00:00Z",
-            "numrounds": 1,
-            "rounds": [
+            "Series.id": 1,
+            "Series.timestamp": "2022-07-05T00:00:00Z",
+            "Series.numrounds": 1,
+            "Series.rounds": [
                 {
                     "uid": "_:rd1"
                 }

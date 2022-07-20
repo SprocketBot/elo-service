@@ -228,8 +228,8 @@ export class EloService {
                 const roundAndEloData = await this.dbService.getRoundWithEloData(roundId);
 
                 for (const ed of roundAndEloData.elodata) {
-                    if (!ed.previous) throw new Error(`Error setting roundId=${roundId} to NCP because related EloData with id=${ed.uid} has no previous node.`);
-                    await this.dbService.setElo(ed.uid, ed.previous.elo);
+                    if (!ed["EloDatum.previous"]) throw new Error(`Error setting roundId=${roundId} to NCP because related EloData with id=${ed.uid} has no previous node.`);
+                    await this.dbService.setEloByUid(ed.uid, ed["EloDatum.previous"]["EloDatum.elo"]);
                 }
             }
         } else {
@@ -274,7 +274,7 @@ export class EloService {
 
             let i: number;
             for (i=0; i<edUids.length; i++) {
-                await this.dbService.setElo(edUids[i], newElos[i]);
+                await this.dbService.setEloByUid(edUids[i], newElos[i]);
             }
         }
 
