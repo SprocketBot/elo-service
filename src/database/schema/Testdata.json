@@ -62,7 +62,7 @@
             "EloDatum.timestamp": "2022-07-05T00:00:00Z",
             "EloDatum.elo": 1500.0,
             "EloDatum.player": {"uid" : "_:Nigel"},
-            "EloDatum.previous": {"uid" :_:ed4},
+            "EloDatum.previous": {"uid" : "_:ed4"},
             "EloDatum.next": {}
         },
         {
