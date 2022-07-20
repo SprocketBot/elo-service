@@ -25,16 +25,16 @@ export class DatabaseService {
         const txn = this.client.newTxn();
         try {
             const query = `{
-                                find_player(func: eq(pid, ${id})) {
-                                    name
-                                    id
-                                    elo
+                                find_player(func: eq(Player.id, ${id})) {
+                                    Player.id
+                                    Player.name
+                                    Player.elo
                                 }
                             }`;
             const result = await txn.query(query);
             await txn.commit();
             this.logger.verbose(`Getting elo for player ${id}: ${result.getJson().find_player[0].elo}.`);
-            return result.getJson().find_player[0].elo;
+            return result.getJson().find_player[0]["Player.elo"];
         } catch (e) {
             console.log("Query unsuccessful");
             if (e === dgraph.ERR_ABORTED) {
@@ -52,24 +52,24 @@ export class DatabaseService {
         const txn = this.client.newTxn();
         try {
             const query = `{
-                                find_player(func: eq(pid, ${id})) {
+                                find_player(func: eq(Player.id, ${id})) {
                                     uid
-                                    id
-                                    name
-                                    elo
-                                    skillGroup
-                                    salary
-                                    elodata {
+                                    Player.id
+                                    Player.name
+                                    Player.elo
+                                    Player.skillGroup
+                                    Player.salary
+                                    Player.elodata {
                                         uid
-                                        elo
-                                        next
-                                        previous
+                                        EloDatum.elo
+                                        EloDatum.next
+                                        EloDatum.previous
                                     }
                                 }
                             }`;
             const result = await txn.query(query);
             await txn.commit();
-            return result.getJson();
+            return result.getJson().find_player[0];
         } catch (e) {
             console.log("Query unsuccessful");
             if (e === dgraph.ERR_ABORTED) {
@@ -89,14 +89,20 @@ export class DatabaseService {
             const query = `{
                                 find_elo(func: eq(timestamp, ${ts})) {
                                     uid
-                                    elo
-                                    next
-                                    previous
+                                    EloDatum.elo
+                                    EloDatum.next {
+                                        uid
+                                        EloDatum.elo
+                                    }
+                                    EloDatum.previous {
+                                        uid
+                                        EloDatum.elo
+                                    }
                                 }
                             }`;
             const result = await txn.query(query);
             await txn.commit();
-            return result.getJson();
+            return result.getJson().find_elo[0];
         } catch (e) {
             console.log("Query unsuccessful");
             if (e === dgraph.ERR_ABORTED) {
@@ -133,7 +139,7 @@ export class DatabaseService {
                             }`;
             const result = await txn.query(query);
             await txn.commit();
-            return result.getJson();
+            return result.getJson(); // Refactor to extract from the array of results *here* instead of at point of call
         } catch (e) {
             console.log("Query unsuccessful");
             if (e === dgraph.ERR_ABORTED) {
@@ -151,20 +157,19 @@ export class DatabaseService {
 
         try {
             // Get the UID of the player we're modifying
-            let player = (await this.getPlayerById(id)).find_player[0];
-            const puid: string = player.uid;
+            let player = await this.getPlayerById(id);
+            const puid: string = player["uid"];
 
             // Check for null elodata in the query
-            let elos: Array<any> = player.elodata ?? [];
-            player.elodata = player.elodata ?? [];
+            let elos: Array<any> = player["Player.elodata"] ?? [];
+            //player.elodata = player.elodata ?? [];
 
             // Create the new elo datum
             const ed = {
                 uid: "_:ed1",
                 "EloDatum.timestamp": new Date(),
                 "EloDatum.elo": elo,
-                "EloDatum.player": puid,
-                "EloDatum.previous": {}
+                "EloDatum.player": {"uid": puid},
             }
 
             // Send it to the DB
@@ -183,8 +188,8 @@ export class DatabaseService {
             // First, find which item in the history list is the latest (it
             // should have no 'next' field)
             let lastDatumIndex = 0;
-            while (player.elodata && lastDatumIndex < player.elodata.length) {
-                if (player.elodata[lastDatumIndex].next) {
+            while (elos && lastDatumIndex < elos.length) {
+                if (elos[lastDatumIndex]["EloDatum.next"]) {
                     lastDatumIndex += 1;
                 } else {
                     break;
@@ -192,16 +197,16 @@ export class DatabaseService {
             }
 
             // Set that item's next field to the new datum
-            player.elodata[lastDatumIndex].next = eloObject.uid;
+            player["Player.elodata"][lastDatumIndex].next = eloObject.uid;
 
             // And set the new datum's previous field to that item
-            eloObject.previous = elos[lastDatumIndex].uid;
+            eloObject["EloDatum.previous"] = {"uid": elos[lastDatumIndex].uid};
 
             // Finally, push the new datum onto the list
             elos.push(eloObject);
 
             // Make sure to update the player's elo with the new value
-            player.elo = eloObject.elo;
+            player["Player.elo"] = eloObject.elo;
 
             // Send the new player object back to the DB
             // Note that this also updates the two elo data in question!
@@ -252,10 +257,10 @@ export class DatabaseService {
 
         try {
             const queryString = `{
-              query(func: eq(skillGroup, ${sg})) {
-                pid
-                name
-                elo
+              query(func: eq(Player.skillGroup, ${sg})) {
+                Player.id
+                Player.name
+                Player.elo
               }}
             `;
             const txn = this.client.newTxn();
@@ -277,13 +282,13 @@ export class DatabaseService {
         this.logger.verbose(`Saving player ${deltaP.playerId} with new salary ${deltaP.newSalary}, skill group change ${deltaP.sgDelta}, and stiffness ${deltaP.degreeOfStiffness}`);
 
         try {
-            const player = (await this.getPlayerById(deltaP.playerId)).find_player[0];
-            const newSkillGroup = player.skillGroup + deltaP.sgDelta;
+            const player = await this.getPlayerById(deltaP.playerId);
+            const newSkillGroup = player["Player.skillGroup"] + deltaP.sgDelta;
             const mu = new dgraph.Mutation();
-            mu.setSetNquads(`<${player.uid}> <salary> "${deltaP.newSalary}" .`);
+            mu.setSetNquads(`<${player.uid}> <Player.salary> "${deltaP.newSalary}" .`);
 
             const mu2 = new dgraph.Mutation();
-            mu2.setSetNquads(`<${player.uid}> <skillGroup> "${newSkillGroup}" .`)
+            mu2.setSetNquads(`<${player.uid}> <Player.skillGroup> "${newSkillGroup}" .`)
 
             const req = new dgraph.Request();
             req.setMutationsList([mu, mu2]);
@@ -304,15 +309,15 @@ export class DatabaseService {
 
         try {
             const queryString = `{
-              find_salaryElo(func: eq(pid, ${id})) {
+              find_salaryElo(func: eq(Player.id, ${id})) {
                 uid
-                id
-                name
-                elo
-                elodata {
+                Player.id
+                Player.name
+                Player.elo
+                Player.elodata {
                   uid
-                  timestamp
-                  elo
+                  EloDatum.timestamp
+                  EloDatum.elo
                 }
               }}
             `;
@@ -323,14 +328,14 @@ export class DatabaseService {
 
             const twoWeeksAgo: Date = new Date();
             twoWeeksAgo.setDate(twoWeeksAgo.getDate() - 14);
-            const lastTwoWeeksElo = result.elodata.filter(e => {
-                const eloDate = new Date(e.timestamp);
+            const lastTwoWeeksElo = result["Player.elodata"].filter(e => {
+                const eloDate = new Date(e["EloDatum.timestamp"]);
                 return eloDate > twoWeeksAgo;
-            }).map(e => e.elo);
+            }).map(e => e["EloDatum.elo"]);
 
             const minElo = Math.min(...lastTwoWeeksElo);
             const maxElo = Math.max(...lastTwoWeeksElo);
-            const nowElo = result.elo;
+            const nowElo = result["Player.elo"];
 
             return (minElo + maxElo + nowElo) / 3.;
 
@@ -353,16 +358,16 @@ export class DatabaseService {
             const blueJsonObject = gameStats.blue;
             this.logger.verbose(`Resulting JSON objects: ${JSON.stringify(uidsJsonObject)}, ${JSON.stringify(orangeJsonObject)}, ${JSON.stringify(blueJsonObject)}`);
             const roundInput = {
-                id: gameStats.id,
-                timestamp: new Date(),
-                gameMode: gameMode,
-                isScrim: isScrim,
-                orangeWon: gameStats.orangeWon,
-                scoreOrange: gameStats.scoreOrange,
-                scoreBlue: gameStats.scoreBlue,
-                elodata: uidsJsonObject,
-                blue: blueJsonObject,
-                orange: orangeJsonObject 
+                "Round.id": gameStats.id,
+                "Round.timestamp": new Date(),
+                "Round.gameMode": gameMode,
+                "Round.isScrim": isScrim,
+                "Round.orangeWon": gameStats.orangeWon,
+                "Round.scoreOrange": gameStats.scoreOrange,
+                "Round.scoreBlue": gameStats.scoreBlue,
+                "Round.elodata": uidsJsonObject,
+                "Round.blue": blueJsonObject,
+                "Round.orange": orangeJsonObject 
             }
 
             const mu = new dgraph.Mutation();

@@ -139,7 +139,7 @@ export class EloService {
                 // Compare latest elo with thresholds for new salary (and
                 // rankup/down)
                 // This elo needs to be the *salary* ELO. 
-                const elo = await this.dbService.getSalaryEloByPlayerId(p.pid);
+                const elo = await this.dbService.getSalaryEloByPlayerId(p["Player.id"]);
                 const sal = this.getSalaryByEloAndLeague(elo, sg);
 
                 let deltaP: SalaryPayloadItem;
@@ -147,12 +147,12 @@ export class EloService {
                     // - Single payload: { [playerId, newSalary, sgDelta
                     //   (-1/0/+1), degreeOfStiffness]}
                     deltaP = {
-                        playerId: p.pid,
-                        ...(await this.checkRankouts(p.pid, sal, elo, sg))
+                        playerId: p["Player.id"],
+                        ...(await this.checkRankouts(p["Player.id"], sal, elo, sg))
                     };
                 } else {
                     deltaP = {
-                        playerId: p.pid,
+                        playerId: p["Player.id"],
                         newSalary: sal,
                         sgDelta: 0,
                         degreeOfStiffness: DegreeOfStiffness.SOFT
