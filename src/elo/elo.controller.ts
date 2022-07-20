@@ -17,4 +17,10 @@ export class EloController {
     async doRankoutTest(): Promise<void> {
         await this.eloService.processSalaries(true);
     }
+
+    @Get('/ncpTest')
+    async testNCPs(): Promise<string> {
+        await this.eloService.recalcNCPs([1], true);
+        return "Successfully NCP'd round.";
+    }
 }
