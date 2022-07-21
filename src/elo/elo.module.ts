@@ -9,13 +9,13 @@ import { BullModule} from "@nestjs/bull";
     DatabaseModule,
     BullModule.forRoot({
             redis: {
-                host: "redis.dev.spr.ocket.cloud",
+                host: process.env.REDIS_HOST,
                 port: 80,
-                password: "OPoJ9K8tMOCoCBsdNZynTy9v2WdtdM2h2ks8TXoYdehWwtDiKYn7ZSakuQcUVTZq",
+                password: process.env.REDIS_PASSWORD,
                 tls: true
                     ? {
-                            host: "redis.dev.spr.ocket.cloud",
-                            servername: "redis.dev.spr.ocket.cloud",
+                            host: process.env.REDIS_HOST,
+                            servername: process.env.REDIS_SERVERNAME,
                         }
                     : undefined,
             },

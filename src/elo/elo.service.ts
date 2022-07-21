@@ -13,8 +13,7 @@ export class EloService {
     constructor(
         private readonly dbService: DatabaseService,
         @InjectQueue("elo") private eloQueue: Queue
-    ) {
-    }
+    ) {}
 
     probabilityOfWin(playerElo: number, opponentElo: number): number {
         return 1.0 / (1.0 + Math.pow(10, (opponentElo - playerElo) / 400.0));
