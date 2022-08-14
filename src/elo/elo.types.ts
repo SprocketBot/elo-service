@@ -9,29 +9,29 @@ export interface EloInput {
 }
 
 export enum TeamColor {
-    ORANGE,
-    BLUE
+    ORANGE = 0,
+    BLUE = 1,
 }
 
 export enum GameMode {
-    DOUBLES,
-    STANDARD
+    DOUBLES = 0,
+    STANDARD = 1,
 }
 
 export enum SkillGroups {
-    FOUNDATION,
-    ACADEMY,
-    CHAMPION,
-    MASTER,
-    PREMIER
+    FOUNDATION = 0,
+    ACADEMY = 1,
+    CHAMPION = 2,
+    MASTER = 3,
+    PREMIER = 4,
 }
 
 export const NUM_SKILL_GROUPS = 5;
 
 export enum DegreeOfStiffness {
-    SOFT,
-    FIRM,
-    HARD
+    SOFT = 0,
+    FIRM = 1,
+    HARD = 2,
 }
 
 export interface RankoutPayload {
@@ -48,8 +48,8 @@ export interface SalaryPayloadItem {
 }
 
 export interface SalaryJobPayload {
-    jobType: string,
-    data: Array<Array<SalaryPayloadItem>>
+    jobType: string;
+    data: SalaryPayloadItem[][];
 }
 
 export interface Player {
@@ -64,8 +64,8 @@ export interface RoundMetadata {
     scoreBlue: number;
     gameMode: GameMode;
     isScrim: boolean;
-    blue: Array<PlayerSummary>;
-    orange: Array<PlayerSummary>;
+    blue: PlayerSummary[];
+    orange: PlayerSummary[];
 }
 
 export interface PlayerSummary {
@@ -80,8 +80,8 @@ export interface MatchSummary {
     orangeWon: boolean;
     scoreOrange: number;
     scoreBlue: number;
-    blue: Array<PlayerSummary>;
-    orange: Array<PlayerSummary>;
+    blue: PlayerSummary[];
+    orange: PlayerSummary[];
 }
 
 export interface SeriesStatsPayload {
@@ -89,7 +89,7 @@ export interface SeriesStatsPayload {
     numGames: number;
     isScrim: boolean;
     gameMode: GameMode;
-    gameStats: Array<MatchSummary>;
+    gameStats: MatchSummary[];
 }
 
 export interface EloData {

@@ -1,21 +1,33 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { EloData, GameMode, MatchSummary, SalaryPayloadItem, SeriesStatsPayload, SkillGroups } from '../elo/elo.types';
-import { Player, Round, RoundMetadata} from '../elo/elo.types';
-import { PlayerEloRepository } from './repositories/playerElo.repository';
-import dgraph, { DgraphClient, DgraphClientStub } from 'dgraph-js';
+import {Injectable, Logger} from "@nestjs/common";
+import type {DgraphClient, DgraphClientStub} from "dgraph-js";
+import dgraph from "dgraph-js";
+
+import type {
+    Player,
+    Round,
+    SkillGroups,
+} from "../elo/elo.types";
+import type {
+    CalculateEloForMatchInput,
+    GameMode,
+    MatchSummary,
+    RoundMetadata,
+    SalaryPayloadItem,
+} from "../elo-connector";
+import {PlayerEloRepository} from "./repositories/playerElo.repository";
 
 @Injectable()
 export class DatabaseService {
     private readonly logger = new Logger(DatabaseService.name);
+
     private clientStub: DgraphClientStub;
+
     private client: DgraphClient;
 
-    constructor(
-        readonly playerEloRepository: PlayerEloRepository,
-    ) {
+    constructor(readonly playerEloRepository: PlayerEloRepository) {
         this.clientStub = dgraph.clientStubFromCloudEndpoint(
-            process.env.DGRAPH_DATABASE_URL,
-            process.env.DGRAPH_API_KEY
+            process.env.DGRAPH_DATABASE_URL!,
+            process.env.DGRAPH_API_KEY!,
         );
 
         this.client = new dgraph.DgraphClient(this.clientStub);
@@ -34,19 +46,23 @@ export class DatabaseService {
             const result = await txn.query(query);
             await txn.commit();
             this.logger.verbose(`Getting elo for player ${id}: ${result.getJson().find_player[0].elo}.`);
-            return result.getJson().find_player[0]["Player.elo"];
+            return result.getJson().find_player[0]["Player.elo"] as number;
         } catch (e) {
-            console.log("Query unsuccessful");
+            this.logger.log("Query unsuccessful");
             if (e === dgraph.ERR_ABORTED) {
-                console.log("Transaction aborted.");
+                this.logger.log("Transaction aborted.");
             } else {
                 throw e;
             }
         } finally {
             await txn.discard();
         }
+
+        throw new Error("End of Function Unexpected");
     }
 
+    /* eslint-disable @typescript-eslint/no-unsafe-return */
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     async getPlayerById(id: number): Promise<any> {
         // TODO: Refactor these methods to put boilerplate in its own wrapper method.
         const txn = this.client.newTxn();
@@ -71,17 +87,22 @@ export class DatabaseService {
             await txn.commit();
             return result.getJson().find_player[0];
         } catch (e) {
-            console.log("Query unsuccessful");
+            this.logger.log("Query unsuccessful");
             if (e === dgraph.ERR_ABORTED) {
-                console.log("Transaction aborted.");
+                this.logger.log("Transaction aborted.");
             } else {
                 throw e;
             }
         } finally {
             await txn.discard();
         }
-    }
 
+        throw new Error("End of Function Unexpected");
+    }
+    /* eslint-enable @typescript-eslint/no-unsafe-return */
+
+    /* eslint-disable @typescript-eslint/no-unsafe-return */
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     async getEloDatumByTimestamp(ts: Date): Promise<any> {
         // TODO: Refactor these methods to put boilerplate in its own wrapper method.
         const txn = this.client.newTxn();
@@ -104,17 +125,22 @@ export class DatabaseService {
             await txn.commit();
             return result.getJson().find_elo[0];
         } catch (e) {
-            console.log("Query unsuccessful");
+            this.logger.log("Query unsuccessful");
             if (e === dgraph.ERR_ABORTED) {
-                console.log("Transaction aborted.");
+                this.logger.log("Transaction aborted.");
             } else {
                 throw e;
             }
         } finally {
             await txn.discard();
         }
-    }
 
+        throw new Error("End of Function Unexpected");
+    }
+    /* eslint-enable @typescript-eslint/no-unsafe-return */
+
+    /* eslint-disable @typescript-eslint/no-unsafe-return */
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     async getEloDatumByUid(uid: string): Promise<any> {
         // TODO: Refactor these methods to put boilerplate in its own wrapper
         // method.
@@ -141,36 +167,41 @@ export class DatabaseService {
             await txn.commit();
             return result.getJson(); // Refactor to extract from the array of results *here* instead of at point of call
         } catch (e) {
-            console.log("Query unsuccessful");
+            this.logger.log("Query unsuccessful");
             if (e === dgraph.ERR_ABORTED) {
-                console.log("Transaction aborted.");
+                this.logger.log("Transaction aborted.");
             } else {
                 throw e;
             }
         } finally {
             await txn.discard();
         }
-    }
 
+        throw new Error("End of Function Unexpected");
+    }
+    /* eslint-enable @typescript-eslint/no-unsafe-return */
+
+    /* eslint-disable @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-assignment */
     async setEloByPlayerId(id: number, elo: number): Promise<string> {
         this.logger.verbose(`Saving elo ${elo} for player ${id}`);
 
         try {
             // Get the UID of the player we're modifying
-            let player = await this.getPlayerById(id);
-            const puid: string = player["uid"];
+            const player = await this.getPlayerById(id);
+            const puid: string = player.uid;
 
             // Check for null elodata in the query
-            let elos: Array<any> = player["Player.elodata"] ?? [];
-            //player.elodata = player.elodata ?? [];
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            const elos: any[] = player["Player.elodata"] ?? [];
+            // player.elodata = player.elodata ?? [];
 
             // Create the new elo datum
             const ed = {
-                uid: "_:ed1",
+                "uid": "_:ed1",
                 "EloDatum.timestamp": new Date(),
                 "EloDatum.elo": elo,
                 "EloDatum.player": {"uid": puid},
-            }
+            };
 
             // Send it to the DB
             const mu = new dgraph.Mutation();
@@ -188,7 +219,7 @@ export class DatabaseService {
             // First, find which item in the history list is the latest (it
             // should have no 'next' field)
             let lastDatumIndex = 0;
-            while (elos && lastDatumIndex < elos.length) {
+            while (lastDatumIndex < elos.length) {
                 if (elos[lastDatumIndex]["EloDatum.next"]) {
                     lastDatumIndex += 1;
                 } else {
@@ -224,12 +255,15 @@ export class DatabaseService {
             this.logger.verbose("Player elo change unsuccessful");
             this.logger.verbose(`Attempted to save ${elo} for player ${id}`);
             if (e === dgraph.ERR_ABORTED) {
-                console.log("Transaction aborted.");
+                this.logger.log("Transaction aborted.");
             } else {
                 throw e;
             }
         }
+
+        throw new Error("End of Function Unexpected");
     }
+    /* eslint-enable @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-assignment */
 
     async setEloByUid(uid: string, elo: number): Promise<void> {
         this.logger.verbose(`Saving elo ${elo} to elo datum ${uid}`);
@@ -243,16 +277,17 @@ export class DatabaseService {
             req.setCommitNow(true);
             await this.client.newTxn().doRequest(req);
         } catch (e) {
-            console.log(`Could not set elo for datum ${uid}.`);
+            this.logger.log(`Could not set elo for datum ${uid}.`);
             if (e === dgraph.ERR_ABORTED) {
-                console.log("Transaction aborted.");
+                this.logger.log("Transaction aborted.");
             } else {
                 throw e;
             }
         }
     }
 
-    async getPlayersInSkillGroup(sg: SkillGroups): Promise<Array<Player>> {
+    /* eslint-disable @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-assignment */
+    async getPlayersInSkillGroup(sg: SkillGroups): Promise<Player[]> {
         this.logger.verbose(`Getting all players in skill group ${sg}`);
 
         try {
@@ -268,42 +303,47 @@ export class DatabaseService {
             await txn.commit();
             return queryResult.query;
         } catch (e) {
-            console.log("Could not get players in skill group.");
+            this.logger.log("Could not get players in skill group.");
             if (e === dgraph.ERR_ABORTED) {
-                console.log("Transaction aborted.");
+                this.logger.log("Transaction aborted.");
             } else {
                 throw e;
             }
         }
 
+        throw new Error("End of Function Unexpected");
     }
+    /* eslint-enable @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-assignment */
 
+    /* eslint-disable @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-assignment */
     async setSkillGroupAndSalary(deltaP: SalaryPayloadItem): Promise<void> {
         this.logger.verbose(`Saving player ${deltaP.playerId} with new salary ${deltaP.newSalary}, skill group change ${deltaP.sgDelta}, and stiffness ${deltaP.degreeOfStiffness}`);
 
         try {
             const player = await this.getPlayerById(deltaP.playerId);
-            const newSkillGroup = player["Player.skillGroup"] + deltaP.sgDelta;
+            const newSkillGroup = player["Player.skillGroup"] as number + deltaP.sgDelta;
             const mu = new dgraph.Mutation();
             mu.setSetNquads(`<${player.uid}> <Player.salary> "${deltaP.newSalary}" .`);
 
             const mu2 = new dgraph.Mutation();
-            mu2.setSetNquads(`<${player.uid}> <Player.skillGroup> "${newSkillGroup}" .`)
+            mu2.setSetNquads(`<${player.uid}> <Player.skillGroup> "${newSkillGroup}" .`);
 
             const req = new dgraph.Request();
             req.setMutationsList([mu, mu2]);
             req.setCommitNow(true);
             await this.client.newTxn().doRequest(req);
         } catch (e) {
-            console.log("Could not set skill group and salary for player.");
+            this.logger.log("Could not set skill group and salary for player.");
             if (e === dgraph.ERR_ABORTED) {
-                console.log("Transaction aborted.");
+                this.logger.log("Transaction aborted.");
             } else {
                 throw e;
             }
         }
     }
+    /* eslint-enable @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-assignment */
 
+    /* eslint-disable @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call */
     async getSalaryEloByPlayerId(id: number): Promise<number> {
         this.logger.verbose(`Getting salary Elo for player ${id}`);
 
@@ -329,31 +369,34 @@ export class DatabaseService {
             const twoWeeksAgo: Date = new Date();
             twoWeeksAgo.setDate(twoWeeksAgo.getDate() - 14);
             const lastTwoWeeksElo = result["Player.elodata"].filter(e => {
-                const eloDate = new Date(e["EloDatum.timestamp"]);
+                const eloDate = new Date(e["EloDatum.timestamp"] as string);
                 return eloDate > twoWeeksAgo;
-            }).map(e => e["EloDatum.elo"]);
+            }).map(e => e["EloDatum.elo"] as number) as number[];
 
             const minElo = Math.min(...lastTwoWeeksElo);
             const maxElo = Math.max(...lastTwoWeeksElo);
-            const nowElo = result["Player.elo"];
+            const nowElo = result["Player.elo"] as number;
 
-            return (minElo + maxElo + nowElo) / 3.;
+            return (minElo + maxElo + nowElo) / 3.0;
 
         } catch (e) {
-            console.log(`Could not get salary elo for player ${id}`);
+            this.logger.log(`Could not get salary elo for player ${id}`);
             if (e === dgraph.ERR_ABORTED) {
-                console.log("Transaction aborted.");
+                this.logger.log("Transaction aborted.");
             } else {
                 throw e;
             }
         }
-    }
 
-    async saveRoundWithEloDatum(gameStats: MatchSummary, uids: Array<string>, gameMode: GameMode, isScrim: boolean): Promise<string> {
+        throw new Error("End of Function Unexpected");
+    }
+    /* eslint-enable @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call */
+
+    async saveRoundWithEloDatum(gameStats: MatchSummary, uids: string[], gameMode: GameMode, isScrim: boolean): Promise<string> {
         this.logger.verbose(`Saving round stats for round ${gameStats.id}`);
 
         try {
-            const uidsJsonObject = uids.map(uid => { return {uid: uid}; });
+            const uidsJsonObject = uids.map(uid => ({uid: uid}));
             const orangeJsonObject = gameStats.orange;
             const blueJsonObject = gameStats.blue;
             this.logger.verbose(`Resulting JSON objects: ${JSON.stringify(uidsJsonObject)}, ${JSON.stringify(orangeJsonObject)}, ${JSON.stringify(blueJsonObject)}`);
@@ -367,8 +410,8 @@ export class DatabaseService {
                 "Round.scoreBlue": gameStats.scoreBlue,
                 "Round.elodata": uidsJsonObject,
                 "Round.blue": blueJsonObject,
-                "Round.orange": orangeJsonObject 
-            }
+                "Round.orange": orangeJsonObject,
+            };
 
             const mu = new dgraph.Mutation();
             mu.setSetJson(roundInput);
@@ -376,19 +419,20 @@ export class DatabaseService {
             req.setMutationsList([mu]);
             req.setCommitNow(true);
             const result = await this.client.newTxn().doRequest(req);
-            return result.getUidsMap().arr_[0][1];
+            return result.getUidsMap().arr_[0][1] as string;
         } catch (e) {
-            console.log("Round save mutation unsuccessful.");
+            this.logger.log("Round save mutation unsuccessful.");
             if (e === dgraph.ERR_ABORTED) {
-                console.log("Transaction aborted.");
+                this.logger.log("Transaction aborted.");
             } else {
                 throw e;
             }
         }
 
+        throw new Error("End of Function Unexpected");
     }
 
-    async saveSeriesWithRounds(seriesStats: SeriesStatsPayload, uids: Array<string>): Promise<string> {
+    async saveSeriesWithRounds(seriesStats: CalculateEloForMatchInput, uids: string[]): Promise<string> {
         this.logger.verbose(`Saving series ${seriesStats.id}`);
 
         try {
@@ -396,8 +440,8 @@ export class DatabaseService {
                 "Series.id": seriesStats.id,
                 "Series.timestamp": new Date(),
                 "Series.numrounds": uids.length,
-                "Series.rounds": uids.map(uid => { return {uid: uid}; })
-            }
+                "Series.rounds": uids.map(uid => ({uid: uid})),
+            };
 
             const mu = new dgraph.Mutation();
             mu.setSetJson(seriesInput);
@@ -405,18 +449,20 @@ export class DatabaseService {
             req.setMutationsList([mu]);
             req.setCommitNow(true);
             const result = await this.client.newTxn().doRequest(req);
-            return result.getUidsMap().arr_[0][1];
+            return result.getUidsMap().arr_[0][1] as string;
         } catch (e) {
-            console.log("Query unsuccessful");
+            this.logger.log("Query unsuccessful");
             if (e === dgraph.ERR_ABORTED) {
-                console.log("Transaction aborted.");
+                this.logger.log("Transaction aborted.");
             } else {
                 throw e;
             }
         }
 
+        throw new Error("End of Function Unexpected");
     }
 
+    /* eslint-disable @typescript-eslint/no-unsafe-assignment */
     async getRoundWithEloData(roundId: number): Promise<Round> {
         this.logger.verbose(`Getting EloData for round ${roundId}`);
 
@@ -439,26 +485,29 @@ export class DatabaseService {
             const result = (await this.client.newTxn().doRequest(req)).getJson().find_elodata[0];
 
             this.logger.verbose(`First query received ${JSON.stringify(result)}`);
-            let newEDs = [];
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            const newEDs: any[] = [];
             for (const eduid of result["Round.elodata"]) {
-                const ed = (await this.getEloDatumByUid(eduid.uid)).find_elo[0];
+                const ed = (await this.getEloDatumByUid(eduid.uid as string)).find_elo[0];
                 newEDs.push(ed);
             }
 
             result.elodata = newEDs;
             
             this.logger.verbose(`Received ${JSON.stringify(result)}`);
-            return result;
+            return result as Round;
         } catch (e) {
-            console.log(`Could not get elo data for round ${roundId}`);
+            this.logger.log(`Could not get elo data for round ${roundId}`);
             if (e === dgraph.ERR_ABORTED) {
-                console.log("Transaction aborted.");
+                this.logger.log("Transaction aborted.");
             } else {
                 throw e;
             }
         }
 
+        throw new Error("End of Function Unexpected");
     }
+    /* eslint-enable @typescript-eslint/no-unsafe-assignment */
 
     async getRoundFromEloData(uid: string): Promise<Round> {
         this.logger.verbose(`Getting round for EloData ${uid}`);
@@ -476,18 +525,21 @@ export class DatabaseService {
             const req = new dgraph.Request();
             req.setQuery(queryString);
             req.setCommitNow(true);
+            // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
             const result = (await this.client.newTxn().doRequest(req)).getJson().find_round[0];
 
             this.logger.verbose(`Received ${JSON.stringify(result)}`);
-            return result["EloDatum.round"];
+            return result["EloDatum.round"] as Round;
         } catch (e) {
-            console.log(`Could not get round for elo data ${uid}`);
+            this.logger.log(`Could not get round for elo data ${uid}`);
             if (e === dgraph.ERR_ABORTED) {
-                console.log("Transaction aborted.");
+                this.logger.log("Transaction aborted.");
             } else {
                 throw e;
             }
         }
+
+        throw new Error("End of Function Unexpected");
     }
 
     async getRoundMetadataById(roundId: number): Promise<RoundMetadata> {
@@ -520,26 +572,28 @@ export class DatabaseService {
             const req = new dgraph.Request();
             req.setQuery(queryString);
             req.setCommitNow(true);
-            const result = (await this.client.newTxn().doRequest(req)).getJson().find_roundMetadata[0];
+            const result = (await this.client.newTxn().doRequest(req)).getJson().find_roundMetadata[0] as RoundMetadata;
 
             this.logger.verbose(`Received ${JSON.stringify(result)}`);
             return result;
         } catch (e) {
-            console.log(`Could not get elo data for round ${roundId}`);
+            this.logger.log(`Could not get elo data for round ${roundId}`);
             if (e === dgraph.ERR_ABORTED) {
-                console.log("Transaction aborted.");
+                this.logger.log("Transaction aborted.");
             } else {
                 throw e;
             }
         }
+
+        throw new Error("End of Function Unexpected");
     }
 
     async getConnectedRounds(roundIds: number[]): Promise<number[]> {
         const connectedSet = new Set<number>();
 
-        const recurse = async (rId: number) => {
+        const recurse = async (rId: number): Promise<void> => {
             if (connectedSet.has(rId)) return;
-            else connectedSet.add(rId);
+            connectedSet.add(rId);
 
             // get the next nodes of this round
             // first, get this round from the DB along with its elo data
@@ -548,16 +602,16 @@ export class DatabaseService {
             // for each elodata->next, get *that* round ID
             for (const ed of thisRound["Round.elodata"]) {
                 this.logger.verbose(`${JSON.stringify(ed)}`);
-                const nextUid = ed["EloDatum.next"]?.uid;
-                if(nextUid) {
+                const nextUid = ed["EloDatum.next"]?.uid as string | undefined;
+                if (nextUid) {
                     const next = await this.getRoundFromEloData(nextUid);
 
                     // then recurse
-                    await recurse(next["Round.id"]);
+                    await recurse(next["Round.id"] as number);
                 }
             }
 
-        }
+        };
 
         for (const roundId of roundIds) {
             await recurse(roundId);

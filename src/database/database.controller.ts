@@ -1,21 +1,20 @@
-import { Controller, Get } from '@nestjs/common';
-import { DatabaseService } from './database.service';
+import {Controller, Get} from "@nestjs/common";
 
-@Controller('database')
+import {DatabaseService} from "./database.service";
+
+@Controller("database")
 export class DatabaseController {
-    constructor(
-        private readonly dbService: DatabaseService,
-    ) {}
+    constructor(private readonly dbService: DatabaseService) {}
 
-    @Get('/eloTest')
-    async doEloTest() {
+    @Get("/eloTest")
+    async doEloTest(): Promise<number> {
         const result = await this.dbService.getEloByPlayerId(2);
         await this.dbService.setEloByPlayerId(2, 1450.0);
         return result;
     }
 
-    @Get('/')
-    actualHello() : string {
+    @Get("/")
+    actualHello(): string {
         return "Hello from the database!";
     }
 }
