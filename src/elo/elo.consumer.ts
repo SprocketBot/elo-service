@@ -27,10 +27,10 @@ export class EloConsumer {
         const input = EloSchemas[EloEndpoint.CalculateEloForMatch].input.parse(job.data);
         this.logger.verbose(`Processing series with data: ${JSON.stringify(input)}`);
 
-        const results = await this.eloService.processSeries(input);
+        await this.eloService.processSeries(input);
         this.logger.verbose("Series processed successfully");
 
-        return results;
+        return {};
     }
 
     @Process(EloEndpoint.CalculateEloForNcp)
