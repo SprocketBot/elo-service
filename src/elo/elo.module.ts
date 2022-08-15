@@ -18,6 +18,7 @@ import { BullModule} from "@nestjs/bull";
                             servername: process.env.REDIS_SERVERNAME,
                         }
                     : undefined,
+                keyPrefix: `${process.env.REDIS_PREFIX}:bull`,
             },
         }),
         BullModule.registerQueue({name: "elo"}),
