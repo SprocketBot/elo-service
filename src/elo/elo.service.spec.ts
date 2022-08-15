@@ -23,9 +23,9 @@ describe('EloService', () => {
 
   // TODO: Figure out how to mock Bull for EloService
 
-  // it('should be defined', () => {
-  //   expect(service).toBeDefined();
-  // });
+  it('should be defined', () => {
+    expect(service).toBeDefined();
+  });
 
   // it('Win Probabilty Test 1', () => {
   //   expect(service.probabilityOfWin(1500, 1500)).toBe(0.5);
