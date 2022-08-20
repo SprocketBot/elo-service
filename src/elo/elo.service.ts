@@ -31,7 +31,7 @@ export class EloService {
 
     constructor(
         private readonly dbService: DatabaseService,
-        @InjectQueue(EloBullQueue) private eloQueue: Queue,
+        //@InjectQueue("elo") private eloQueue: Queue
     ) {}
 
     probabilityOfWin(playerElo: number, opponentElo: number): number {

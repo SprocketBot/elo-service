@@ -18,6 +18,7 @@ import {EloService} from "./elo.service";
                     host: process.env.REDIS_HOST,
                     servername: process.env.REDIS_SERVERNAME,
                 },
+                keyPrefix: `${process.env.REDIS_PREFIX}:bull`,
             },
         }),
         BullModule.registerQueue({name: "elo"}),
