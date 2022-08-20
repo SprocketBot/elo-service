@@ -1,26 +1,28 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { DatabaseService } from './database.service';
-import { PlayerEloRepository } from './repositories/playerElo.repository';
+import type {TestingModule} from "@nestjs/testing";
+import {Test} from "@nestjs/testing";
 
-describe('DatabaseService', () => {
-  let service: DatabaseService;
+import {DatabaseService} from "./database.service";
+import {PlayerEloRepository} from "./repositories/playerElo.repository";
 
-  beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      imports: [
-        PlayerEloRepository,
-      ],
-      providers: [DatabaseService, PlayerEloRepository],
-    }).compile();
+describe("DatabaseService", () => {
+    let service: DatabaseService;
 
-    service = module.get<DatabaseService>(DatabaseService);
-  });
+    beforeEach(async () => {
+        const module: TestingModule = await Test.createTestingModule({
+            imports: [
+                PlayerEloRepository,
+            ],
+            providers: [DatabaseService, PlayerEloRepository],
+        }).compile();
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
-  });
+        service = module.get<DatabaseService>(DatabaseService);
+    });
 
-  // it('Player id 2 has 1450 elo', async () => {
-  //   expect(await service.getEloByPlayerId(2)).toBe(1450);
-  // }, 10000)
+    it("should be defined", () => {
+        expect(service).toBeDefined();
+    });
+
+    // it('Player id 2 has 1450 elo', async () => {
+    //   expect(await service.getEloByPlayerId(2)).toBe(1450);
+    // }, 10000)
 });

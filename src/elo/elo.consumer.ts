@@ -1,0 +1,44 @@
+import {Process, Processor} from "@nestjs/bull";
+import {Logger} from "@nestjs/common";
+import {Job} from "bull";
+
+import type {EloOutput} from "../elo-connector";
+import {
+    EloBullQueue, EloEndpoint, EloSchemas,
+} from "../elo-connector";
+import {EloService} from "./elo.service";
+
+@Processor(EloBullQueue)
+export class EloConsumer {
+    private readonly logger = new Logger(EloConsumer.name);
+
+    constructor(private readonly eloService: EloService) {}
+
+    @Process(EloEndpoint.CalculateSalaries)
+    async runSalaries(job: Job): Promise<EloOutput<EloEndpoint.CalculateSalaries>> {
+        const input = EloSchemas[EloEndpoint.CalculateSalaries].input.parse(job.data);
+        this.logger.verbose(`Running job from core with inputs: ${JSON.stringify(input)}`);
+
+        return this.eloService.processSalaries(input.doRankouts);
+    }
+
+    @Process(EloEndpoint.CalculateEloForMatch)
+    async runSeries(job: Job): Promise<EloOutput<EloEndpoint.CalculateEloForMatch>> {
+        const input = EloSchemas[EloEndpoint.CalculateEloForMatch].input.parse(job.data);
+        this.logger.verbose(`Processing series with data: ${JSON.stringify(input)}`);
+
+        await this.eloService.processSeries(input);
+        this.logger.verbose("Series processed successfully");
+
+        return {};
+    }
+
+    @Process(EloEndpoint.CalculateEloForNcp)
+    async runNCPs(job: Job): Promise<EloOutput<EloEndpoint.CalculateEloForNcp>> {
+        const input = EloSchemas[EloEndpoint.CalculateEloForNcp].input.parse(job.data);
+        this.logger.verbose(`Running NCP job from core with inputs: ${JSON.stringify(input)}`);
+
+        await this.eloService.recalcNCPs(input.roundIds, input.isNcp);
+        return {};
+    }
+}

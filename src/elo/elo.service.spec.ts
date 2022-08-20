@@ -1,93 +1,95 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { EloService } from './elo.service';
-import { MockDatabaseService } from '../database/mock.database.service';
-import { DatabaseService } from '../database/database.service';
-import { TestPayload1 } from './elo.test-data';
+import type {TestingModule} from "@nestjs/testing";
+import {Test} from "@nestjs/testing";
 
-describe('EloService', () => {
-  let service: EloService;
+import {DatabaseService} from "../database/database.service";
+import {MockDatabaseService} from "../database/mock.database.service";
+import {EloService} from "./elo.service";
+// import {TestPayload1} from "./elo.test-data";
 
-  beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        EloService, 
-        {
-          provide: DatabaseService,
-          useClass: MockDatabaseService,
-        }
-      ],
-    }).compile();
+describe("EloService", () => {
+    let service: EloService;
 
-    service = module.get<EloService>(EloService);
-  });
+    beforeEach(async () => {
+        const module: TestingModule = await Test.createTestingModule({
+            providers: [
+                EloService,
+                {
+                    provide: DatabaseService,
+                    useClass: MockDatabaseService,
+                },
+            ],
+        }).compile();
 
-  // TODO: Figure out how to mock Bull for EloService
+        service = module.get<EloService>(EloService);
+    });
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
-  });
+    // TODO: Figure out how to mock Bull for EloService
 
-  // it('Win Probabilty Test 1', () => {
-  //   expect(service.probabilityOfWin(1500, 1500)).toBe(0.5);
-  // })
+    it("should be defined", () => {
+        expect(service).toBeDefined();
+    });
 
-  // it('Win Probability Test 2', () => {
-  //   expect(service.probabilityOfWin(1500, 1200)).toBe(0.8490204427886767);
-  // })
+    // it('Win Probabilty Test 1', () => {
+    //   expect(service.probabilityOfWin(1500, 1500)).toBe(0.5);
+    // })
 
-  // it('Win Probability Test 3', () => {
-  //   expect(service.probabilityOfWin(1200, 1500)).toBe(0.15097955721132328);
-  // })
+    // it('Win Probability Test 2', () => {
+    //   expect(service.probabilityOfWin(1500, 1200)).toBe(0.8490204427886767);
+    // })
 
-  // it('Win Probability Test 4', () => {
+    // it('Win Probability Test 3', () => {
+    //   expect(service.probabilityOfWin(1200, 1500)).toBe(0.15097955721132328);
+    // })
 
-  //   const generateElo = () => {
-  //     return Math.floor(Math.random()*(1500) + 500);
-  //   }
+    // it('Win Probability Test 4', () => {
 
-  //   expect(service.probabilityOfWin(generateElo(), generateElo())).toBeLessThanOrEqual(1.0);
-  //   expect(service.probabilityOfWin(generateElo(), generateElo())).toBeGreaterThanOrEqual(0.0);
-  // })
+    //   const generateElo = () => {
+    //     return Math.floor(Math.random()*(1500) + 500);
+    //   }
 
-  // it('kFactors Test 1', () => {
-  //   expect(service.getKFactors(false)).toBe(12);
-  // })
+    //   expect(service.probabilityOfWin(generateElo(), generateElo())).toBeLessThanOrEqual(1.0);
+    //   expect(service.probabilityOfWin(generateElo(), generateElo())).toBeGreaterThanOrEqual(0.0);
+    // })
 
-  // it('kFactors Test 2', () => {
-  //   expect(service.getKFactors(true)).toBe(6);
-  // })
+    // it('kFactors Test 1', () => {
+    //   expect(service.getKFactors(false)).toBe(12);
+    // })
 
-  // it('fGD Test 1', () => {
-  //   expect(service.fGD(0)).toStrictEqual(0.);
-  // })
+    // it('kFactors Test 2', () => {
+    //   expect(service.getKFactors(true)).toBe(6);
+    // })
 
-  // it('fGD Test 2', () => {
-  //   expect(service.fGD(1)).toStrictEqual(1.);
-  // })
+    // it('fGD Test 1', () => {
+    //   expect(service.fGD(0)).toStrictEqual(0.);
+    // })
 
-  // it('fGD Test 3', () => {
-  //   expect(service.fGD(3)).toStrictEqual(1.4771212547196624);
-  // })
+    // it('fGD Test 2', () => {
+    //   expect(service.fGD(1)).toStrictEqual(1.);
+    // })
 
-  // it('Elo Calc Test 1', () => {
-  //   const payload = {
-  //     oldElo: 1200.0,
-  //     goalDiff: 2,
-  //     numPlayers: 3,
-  //     mvpr: 4.25,
-  //     winProb: 0.45,
-  //     isWin: true,
-  //     isScrim: false,
-  //   }
+    // it('fGD Test 3', () => {
+    //   expect(service.fGD(3)).toStrictEqual(1.4771212547196624);
+    // })
 
-  //   expect(service.newPlayerElo(payload)).toBe(1326.6552700778886);
-  // })
+    // it('Elo Calc Test 1', () => {
+    //   const payload = {
+    //     oldElo: 1200.0,
+    //     goalDiff: 2,
+    //     numPlayers: 3,
+    //     mvpr: 4.25,
+    //     winProb: 0.45,
+    //     isWin: true,
+    //     isScrim: false,
+    //   }
 
-  // it('Run salaries', () => {
-  //   expect(service.processSalaries(true)).toBeDefined();
-  // })
+    //   expect(service.newPlayerElo(payload)).toBe(1326.6552700778886);
+    // })
 
-  // it('Process a whole series', async () => {
-  //   expect(await service.processSeries(TestPayload1)).toBe("0");
-  // })
+    // it('Run salaries', () => {
+    //   expect(service.processSalaries(true)).toBeDefined();
+    // })
+
+    // it('Process a whole series', async () => {
+    //   expect(await service.processSeries(TestPayload1)).toBe("0");
+    // })
 });

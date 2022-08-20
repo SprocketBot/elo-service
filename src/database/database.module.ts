@@ -1,15 +1,13 @@
-import { Module } from '@nestjs/common';
-import { DatabaseService } from './database.service';
-import { PlayerEloRepository } from './repositories/playerElo.repository';
-import { DatabaseController } from './database.controller';
+import {Module} from "@nestjs/common";
+
+import {DatabaseController} from "./database.controller";
+import {DatabaseService} from "./database.service";
+import {PlayerEloRepository} from "./repositories/playerElo.repository";
 
 @Module({
-    imports: [
-    ],
     providers: [
         DatabaseService,
         PlayerEloRepository,
-
     ],
     exports: [
         DatabaseService,
