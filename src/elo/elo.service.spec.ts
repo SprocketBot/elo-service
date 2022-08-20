@@ -1,33 +1,33 @@
-// import type {TestingModule} from "@nestjs/testing";
-// import {Test} from "@nestjs/testing";
+import type {TestingModule} from "@nestjs/testing";
+import {Test} from "@nestjs/testing";
 
-// import {DatabaseService} from "../database/database.service";
-// import {MockDatabaseService} from "../database/mock.database.service";
-// import {EloService} from "./elo.service";
+import {DatabaseService} from "../database/database.service";
+import {MockDatabaseService} from "../database/mock.database.service";
+import {EloService} from "./elo.service";
 // import {TestPayload1} from "./elo.test-data";
 
 describe("EloService", () => {
-    // let service: EloService;
+    let service: EloService;
 
-    // beforeEach(async () => {
-    //     const module: TestingModule = await Test.createTestingModule({
-    //         providers: [
-    //             EloService,
-    //             {
-    //                 provide: DatabaseService,
-    //                 useClass: MockDatabaseService,
-    //             },
-    //         ],
-    //     }).compile();
+    beforeEach(async () => {
+        const module: TestingModule = await Test.createTestingModule({
+            providers: [
+                EloService,
+                {
+                    provide: DatabaseService,
+                    useClass: MockDatabaseService,
+                },
+            ],
+        }).compile();
 
-    //     service = module.get<EloService>(EloService);
-    // });
+        service = module.get<EloService>(EloService);
+    });
 
     // TODO: Figure out how to mock Bull for EloService
 
-    // it('should be defined', () => {
-    //   expect(service).toBeDefined();
-    // });
+    it("should be defined", () => {
+        expect(service).toBeDefined();
+    });
 
     // it('Win Probabilty Test 1', () => {
     //   expect(service.probabilityOfWin(1500, 1500)).toBe(0.5);
