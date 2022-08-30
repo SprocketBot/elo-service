@@ -3,7 +3,6 @@ import {Module} from "@nestjs/common";
 
 import {DatabaseModule} from "../database/database.module";
 import {EloConnectorModule} from "../elo-connector/elo-connector.module";
-import {EloController} from "./elo.controller";
 import {EloService} from "./elo.service";
 
 @Module({
@@ -26,9 +25,6 @@ import {EloService} from "./elo.service";
     ],
     providers: [
         EloService,
-    ],
-    controllers: [
-        EloController,
     ],
 })
 export class EloModule {}
