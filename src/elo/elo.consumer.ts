@@ -41,4 +41,13 @@ export class EloConsumer {
         await this.eloService.recalcNCPs(input.roundIds, input.isNcp);
         return {};
     }
+
+    @Process(EloEndpoint.AddNewPlayers)
+    async addPlayers(job: Job): Promise<EloOutput<EloEndpoint.AddNewPlayers>> {
+        const input = EloSchemas[EloEndpoint.AddNewPlayers].input.parse(job.data);
+        this.logger.verbose(`Adding New Players to ELODB with inputs: ${JSON.stringify(input)}`);
+
+        await this.eloService.addPlayers(input);
+        return {};
+    }
 }

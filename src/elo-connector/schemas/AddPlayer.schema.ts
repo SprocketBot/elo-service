@@ -19,6 +19,7 @@ export const NewPlayerSchema = z.object({
 
 export type NewPlayer = z.infer<typeof NewPlayerSchema>;
 
-export const AddPlayer_Input = z.array(NewPlayerSchema);
+export const AddPlayers_Input = z.array(NewPlayerSchema);
+export type AddPlayersInput = z.infer<typeof AddPlayers_Input>;
 
-export const AddPlayer_Output = z.object({});
+export const AddPlayers_Output = z.object({});
