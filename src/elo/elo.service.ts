@@ -1,6 +1,4 @@
-import {InjectQueue} from "@nestjs/bull";
 import {Injectable, Logger} from "@nestjs/common";
-import {Queue} from "bull";
 
 import {DatabaseService} from "../database/database.service";
 import type {
@@ -10,7 +8,6 @@ import type {
 } from "../elo-connector";
 import {
     DegreeOfStiffness,
-    EloBullQueue,
     GameMode,
 } from "../elo-connector";
 import {
@@ -29,10 +26,7 @@ import {NUM_SKILL_GROUPS} from "./elo.types";
 export class EloService {
     private readonly logger = new Logger(EloService.name);
 
-    constructor(
-        private readonly dbService: DatabaseService,
-        //@InjectQueue("elo") private eloQueue: Queue
-    ) {}
+    constructor(private readonly dbService: DatabaseService) {}
 
     probabilityOfWin(playerElo: number, opponentElo: number): number {
         return 1.0 / (1.0 + Math.pow(10, (opponentElo - playerElo) / 400.0));
