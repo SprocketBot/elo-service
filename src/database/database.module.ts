@@ -13,5 +13,6 @@ import {PlayerEloRepository} from "./repositories/playerElo.repository";
         PlayerEloRepository,
     ],
 })
+
 export class DatabaseModule {}
 
