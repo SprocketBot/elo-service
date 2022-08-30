@@ -1,15 +1,15 @@
 import {z} from "zod";
 
 export enum SkillGroups {
-    FOUNDATION = "FOUNDATION",
-    ACADEMY = "ACADEMY",
-    CHAMPION = "CHAMPION",
-    MASTER = "MASTER",
-    PREMIER = "PREMIER",
-    NONE = "NONE",
+    FOUNDATION = 1,
+    ACADEMY = 2,
+    CHAMPION = 3,
+    MASTER = 4,
+    PREMIER = 5,
+    NONE = 6,
 }
 
-export const EloPlayer = z.object({
+export const NewPlayerSchema = z.object({
     id: z.number(),
     name: z.string(),
     salary: z.number(),
@@ -17,6 +17,8 @@ export const EloPlayer = z.object({
     elo: z.number(),
 });
 
-export const AddPlayer_Input = z.array(EloPlayer);
+export type NewPlayer = z.infer<typeof NewPlayerSchema>;
+
+export const AddPlayer_Input = z.array(NewPlayerSchema);
 
 export const AddPlayer_Output = z.object({});

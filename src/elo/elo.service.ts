@@ -4,6 +4,7 @@ import {DatabaseService} from "../database/database.service";
 import type {
     CalculateEloForMatchInput,
     MatchSummary,
+    NewPlayer,
     SalaryPayloadItem,
 } from "../elo-connector";
 import {
@@ -281,5 +282,27 @@ export class EloService {
         }
 
         this.logger.verbose(`${r} End recalcNcps`);
+    }
+
+    // TODO: Consider refactoring this and other admin methods to a
+    // 'DatabaseConsumer' class like we do with the other elo jobs
+    async addPlayers(input: NewPlayer[]): Promise<void> {
+        this.logger.verbose("Adding new players to ELODB.");
+
+        for (const p of input) {
+            // Check for current input in database
+
+            // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+            const currentPlayer = await this.dbService.getPlayerById(p.id);
+
+            if (!currentPlayer?.id) {
+                // If they don't exist, create them first
+                await this.dbService.createNewPlayer(p.id, p.name, p.salary, p.skillGroup, p.elo);
+            }
+
+            // Finally, add an ED for the newest elo value we have.
+            await this.dbService.setEloByPlayerId(p.id, p.elo);
+        }
+
     }
 }
