@@ -9,10 +9,13 @@ import type {
 } from "../elo/elo.types";
 import type {
     CalculateEloForMatchInput,
-    GameMode,
     MatchSummary,
     RoundMetadata,
     SalaryPayloadItem,
+} from "../elo-connector";
+import {
+    GameMode,
+    TeamColor,
 } from "../elo-connector";
 import {PlayerEloRepository} from "./repositories/playerElo.repository";
 
@@ -36,6 +39,7 @@ export class DatabaseService {
     async getEloByPlayerId(id: number): Promise<number> {
         const txn = this.client.newTxn();
         try {
+            this.logger.verbose(`Getting elo for player ${id}`);
             const query = `{
                                 find_player(func: eq(Player.id, ${id})) {
                                     Player.id
@@ -189,11 +193,11 @@ export class DatabaseService {
             // Create the new player object
             const player = {
                 "uid": "_:p1",
-                "id": id,
-                "name": name,
-                "elo": elo,
-                "skillGroup": skillGroup,
-                "salary": salary,
+                "Player.id": id,
+                "Player.name": name,
+                "Player.elo": elo,
+                "Player.skillGroup": skillGroup,
+                "Player.salary": salary,
             };
 
             // Send it to the DB
@@ -254,23 +258,27 @@ export class DatabaseService {
             // from the DB
             const eloObject = (await this.getEloDatumByUid(newElo)).find_elo[0];
 
-            // Now that the datum is saved, add it to the player's ELO history
+            if (elos.length) {
+                // Now that the datum is saved, add it to the player's ELO history
             // First, find which item in the history list is the latest (it
             // should have no 'next' field)
-            let lastDatumIndex = 0;
-            while (lastDatumIndex < elos.length) {
-                if (elos[lastDatumIndex]["EloDatum.next"]) {
-                    lastDatumIndex += 1;
-                } else {
-                    break;
+                let lastDatumIndex = 0;
+                while (lastDatumIndex < elos.length) {
+                    if (elos[lastDatumIndex]["EloDatum.next"]) {
+                        lastDatumIndex += 1;
+                    } else {
+                        break;
+                    }
                 }
+
+                // Set that item's next field to the new datum
+                player["Player.elodata"][lastDatumIndex].next = eloObject.uid;
+
+                // And set the new datum's previous field to that item
+                eloObject["EloDatum.previous"] = {"uid": elos[lastDatumIndex].uid};
+            } else {
+                player["Player.elodata"] = [eloObject];
             }
-
-            // Set that item's next field to the new datum
-            player["Player.elodata"][lastDatumIndex].next = eloObject.uid;
-
-            // And set the new datum's previous field to that item
-            eloObject["EloDatum.previous"] = {"uid": elos[lastDatumIndex].uid};
 
             // Finally, push the new datum onto the list
             elos.push(eloObject);
@@ -291,6 +299,7 @@ export class DatabaseService {
 
             return eloObject.uid;
         } catch (e) {
+            this.logger.error(e);
             this.logger.verbose("Player elo change unsuccessful");
             this.logger.verbose(`Attempted to save ${elo} for player ${id}`);
             if (e === dgraph.ERR_ABORTED) {
@@ -442,14 +451,20 @@ export class DatabaseService {
             const roundInput = {
                 "Round.id": gameStats.id,
                 "Round.timestamp": new Date(),
-                "Round.gameMode": gameMode,
+                "Round.gameMode": gameMode === GameMode.DOUBLES ? 0 : 1,
                 "Round.isScrim": isScrim,
                 "Round.orangeWon": gameStats.orangeWon,
                 "Round.scoreOrange": gameStats.scoreOrange,
                 "Round.scoreBlue": gameStats.scoreBlue,
                 "Round.elodata": uidsJsonObject,
-                "Round.blue": blueJsonObject,
-                "Round.orange": orangeJsonObject,
+                "Round.blue": blueJsonObject.map(p => ({
+                    ...p,
+                    team: p.team === TeamColor.ORANGE ? 0 : 1,
+                })),
+                "Round.orange": orangeJsonObject.map(p => ({
+                    ...p,
+                    team: p.team === TeamColor.ORANGE ? 0 : 1,
+                })),
             };
 
             const mu = new dgraph.Mutation();
@@ -460,6 +475,7 @@ export class DatabaseService {
             const result = await this.client.newTxn().doRequest(req);
             return result.getUidsMap().arr_[0][1] as string;
         } catch (e) {
+            this.logger.error(e);
             this.logger.log("Round save mutation unsuccessful.");
             if (e === dgraph.ERR_ABORTED) {
                 this.logger.log("Transaction aborted.");
