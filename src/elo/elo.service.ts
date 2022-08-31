@@ -1,16 +1,14 @@
-import {InjectQueue} from "@nestjs/bull";
 import {Injectable, Logger} from "@nestjs/common";
-import {Queue} from "bull";
 
 import {DatabaseService} from "../database/database.service";
 import type {
     CalculateEloForMatchInput,
     MatchSummary,
+    NewPlayer,
     SalaryPayloadItem,
 } from "../elo-connector";
 import {
     DegreeOfStiffness,
-    EloBullQueue,
     GameMode,
 } from "../elo-connector";
 import {
@@ -29,10 +27,7 @@ import {NUM_SKILL_GROUPS} from "./elo.types";
 export class EloService {
     private readonly logger = new Logger(EloService.name);
 
-    constructor(
-        private readonly dbService: DatabaseService,
-        //@InjectQueue("elo") private eloQueue: Queue
-    ) {}
+    constructor(private readonly dbService: DatabaseService) {}
 
     probabilityOfWin(playerElo: number, opponentElo: number): number {
         return 1.0 / (1.0 + Math.pow(10, (opponentElo - playerElo) / 400.0));
@@ -287,5 +282,27 @@ export class EloService {
         }
 
         this.logger.verbose(`${r} End recalcNcps`);
+    }
+
+    // TODO: Consider refactoring this and other admin methods to a
+    // 'DatabaseConsumer' class like we do with the other elo jobs
+    async addPlayers(input: NewPlayer[]): Promise<void> {
+        this.logger.verbose("Adding new players to ELODB.");
+
+        for (const p of input) {
+            // Check for current input in database
+
+            // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+            const currentPlayer = await this.dbService.getPlayerById(p.id);
+
+            if (!currentPlayer?.id) {
+                // If they don't exist, create them first
+                await this.dbService.createNewPlayer(p.id, p.name, p.salary, p.skillGroup, p.elo);
+            }
+
+            // Finally, add an ED for the newest elo value we have.
+            await this.dbService.setEloByPlayerId(p.id, p.elo);
+        }
+
     }
 }

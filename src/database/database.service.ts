@@ -182,6 +182,45 @@ export class DatabaseService {
     /* eslint-enable @typescript-eslint/no-unsafe-return */
 
     /* eslint-disable @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-assignment */
+    async createNewPlayer(id: number, name: string, salary: number, skillGroup: number, elo: number): Promise<string> {
+        this.logger.verbose(`Creating player ${id}`);
+
+        try {
+            // Create the new player object
+            const player = {
+                "uid": "_:p1",
+                "id": id,
+                "name": name,
+                "elo": elo,
+                "skillGroup": skillGroup,
+                "salary": salary,
+            };
+
+            // Send it to the DB
+            const mu = new dgraph.Mutation();
+            mu.setSetJson(player);
+            const txn = this.client.newTxn();
+            const result = await txn.mutate(mu);
+            const newPlayer: string = result.getUidsMap().arr_[0][1];
+            await txn.commit();
+
+            return newPlayer;
+        } catch (e) {
+            this.logger.verbose("Creating player unsuccessful.");
+            this.logger.verbose(`Attempted to create player ${id}`);
+            if (e === dgraph.ERR_ABORTED) {
+                this.logger.log("Transaction aborted.");
+            } else {
+                throw e;
+            }
+        }
+
+        throw new Error("End of Function Unexpected");
+    }
+    /* eslint-enable @typescript-eslint/no-unsafe-return,
+    @typescript-eslint/no-unsafe-assignment */
+
+    /* eslint-disable @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-assignment */
     async setEloByPlayerId(id: number, elo: number): Promise<string> {
         this.logger.verbose(`Saving elo ${elo} for player ${id}`);
 
