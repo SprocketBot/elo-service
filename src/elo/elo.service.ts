@@ -10,6 +10,7 @@ import type {
 import {
     DegreeOfStiffness,
     GameMode,
+    SkillGroupDelta,
 } from "../elo-connector";
 import {
     newElosForRankouts,
@@ -154,8 +155,6 @@ export class EloService {
                     deltaP = {
                         playerId: p["Player.id"] as number,
                         newSalary: sal,
-                        sgDelta: 0,
-                        degreeOfStiffness: DegreeOfStiffness.SOFT,
                     };
                 }
 
@@ -164,7 +163,7 @@ export class EloService {
                 await this.dbService.setSkillGroupAndSalary(
                     deltaP.playerId,
                     deltaP.newSalary,
-                    deltaP.degreeOfStiffness === DegreeOfStiffness.HARD ? deltaP.sgDelta : undefined,
+                    deltaP.rankout && deltaP.rankout?.degreeOfStiffness === DegreeOfStiffness.HARD ? deltaP.rankout.skillGroupChange === SkillGroupDelta.UP ? 1 : -1 : undefined,
                 );
 
                 return deltaP;
@@ -191,9 +190,7 @@ export class EloService {
     async checkRankouts(pid: number, sal: number, elo: number, skillGroup: SkillGroups): Promise<Omit<SalaryPayloadItem, "playerId">> {
         if (elo > skillGroupUpThresholds[skillGroup]) {
             // Cannot go up anymore
-            if (skillGroup === SkillGroups.PREMIER) return {
-                newSalary: sal, sgDelta: 0, degreeOfStiffness: DegreeOfStiffness.SOFT,
-            };
+            if (skillGroup === SkillGroups.PREMIER) return {newSalary: sal};
 
             const newElo = newElosForRankouts[skillGroup + 1 as SkillGroups][0];
             const newSal = this.getSalaryByEloAndLeague(newElo, skillGroup + 1);
@@ -201,15 +198,18 @@ export class EloService {
             await this.dbService.setEloByPlayerId(pid, newElo);
             
             return {
-                newSalary: newSal, sgDelta: 1, degreeOfStiffness: DegreeOfStiffness.HARD,
+                newSalary: newSal,
+                rankout: {
+                    skillGroupChange: SkillGroupDelta.UP,
+                    degreeOfStiffness: DegreeOfStiffness.HARD,
+                    salary: newSal,
+                },
             };
         }
 
         if (elo < skillGroupDownThresholds[skillGroup]) {
             // Cannot go down anymore (don't make a sg of -1)
-            if (skillGroup === SkillGroups.FOUNDATION) return {
-                newSalary: sal, sgDelta: 0, degreeOfStiffness: DegreeOfStiffness.SOFT,
-            };
+            if (skillGroup === SkillGroups.FOUNDATION) return {newSalary: sal};
 
             const newElo = newElosForRankouts[skillGroup - 1 as SkillGroups][1];
             const newSal = this.getSalaryByEloAndLeague(newElo, skillGroup - 1);
@@ -217,24 +217,33 @@ export class EloService {
             await this.dbService.setEloByPlayerId(pid, newElo);
             
             return {
-                newSalary: newSal, sgDelta: -1, degreeOfStiffness: DegreeOfStiffness.HARD,
+                newSalary: newSal,
+                rankout: {
+                    skillGroupChange: SkillGroupDelta.DOWN,
+                    degreeOfStiffness: DegreeOfStiffness.HARD,
+                    salary: newSal,
+                },
             };
         }
 
         if (elo < skillGroupSoftDownThresholds[skillGroup]) {
             // Cannot go down anymore (don't make a sg of -1)
-            if (skillGroup === SkillGroups.FOUNDATION) return {
-                newSalary: sal, sgDelta: 0, degreeOfStiffness: DegreeOfStiffness.SOFT,
-            };
+            if (skillGroup === SkillGroups.FOUNDATION) return {newSalary: sal};
+
+            const newElo = newElosForRankouts[skillGroup - 1 as SkillGroups][1];
+            const newSal = this.getSalaryByEloAndLeague(newElo, skillGroup - 1);
 
             return {
-                newSalary: sal, sgDelta: -1, degreeOfStiffness: DegreeOfStiffness.SOFT,
+                newSalary: sal,
+                rankout: {
+                    skillGroupChange: SkillGroupDelta.DOWN,
+                    degreeOfStiffness: DegreeOfStiffness.SOFT,
+                    salary: newSal,
+                },
             };
         }
 
-        return {
-            newSalary: sal, sgDelta: 0, degreeOfStiffness: DegreeOfStiffness.SOFT,
-        };
+        return {newSalary: sal};
     }
 
     async recalcNCPs(roundIds: number[], isNcp: boolean): Promise<void> {
