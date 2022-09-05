@@ -18,10 +18,8 @@ import {
     skillGroupSoftDownThresholds,
     skillGroupUpThresholds,
 } from "./elo.thresholds";
-import type {
-    EloInput, SkillGroups,
-} from "./elo.types";
-import {NUM_SKILL_GROUPS} from "./elo.types";
+import type {EloInput} from "./elo.types";
+import {NUM_SKILL_GROUPS, SkillGroups} from "./elo.types";
 
 @Injectable()
 export class EloService {
@@ -135,6 +133,7 @@ export class EloService {
         const payload = await Promise.all(skillgroups.map(async sg => {
             // Then each player in skill group
             const players = await this.dbService.getPlayersInSkillGroup(sg);
+
             return Promise.all(players.map(async p => {
                 // Compare latest elo with thresholds for new salary (and
                 // rankup/down)
@@ -143,6 +142,7 @@ export class EloService {
                 const sal = this.getSalaryByEloAndLeague(elo, sg);
 
                 let deltaP: SalaryPayloadItem;
+
                 if (alsoDoRankouts) {
                     // - Single payload: { [playerId, newSalary, sgDelta
                     //   (-1/0/+1), degreeOfStiffness]}
@@ -160,7 +160,12 @@ export class EloService {
                 }
 
                 // Adjust salary and skill group in DB
-                await this.dbService.setSkillGroupAndSalary(deltaP);
+                // ONLY change skill group if it is a forced rankout, otherwise if soft, then don't make the change already
+                await this.dbService.setSkillGroupAndSalary(
+                    deltaP.playerId,
+                    deltaP.newSalary,
+                    deltaP.degreeOfStiffness === DegreeOfStiffness.HARD ? deltaP.sgDelta : undefined,
+                );
 
                 return deltaP;
             }));
@@ -185,17 +190,27 @@ export class EloService {
 
     async checkRankouts(pid: number, sal: number, elo: number, skillGroup: SkillGroups): Promise<Omit<SalaryPayloadItem, "playerId">> {
         if (elo > skillGroupUpThresholds[skillGroup]) {
+            // Cannot go up anymore
+            if (skillGroup === SkillGroups.PREMIER) return {
+                newSalary: sal, sgDelta: 0, degreeOfStiffness: DegreeOfStiffness.SOFT,
+            };
+
             const newElo = newElosForRankouts[skillGroup + 1 as SkillGroups][0];
             const newSal = this.getSalaryByEloAndLeague(newElo, skillGroup + 1);
 
             await this.dbService.setEloByPlayerId(pid, newElo);
             
             return {
-                newSalary: newSal, sgDelta: 1, degreeOfStiffness: DegreeOfStiffness.SOFT,
+                newSalary: newSal, sgDelta: 1, degreeOfStiffness: DegreeOfStiffness.HARD,
             };
         }
 
         if (elo < skillGroupDownThresholds[skillGroup]) {
+            // Cannot go down anymore (don't make a sg of -1)
+            if (skillGroup === SkillGroups.FOUNDATION) return {
+                newSalary: sal, sgDelta: 0, degreeOfStiffness: DegreeOfStiffness.SOFT,
+            };
+
             const newElo = newElosForRankouts[skillGroup - 1 as SkillGroups][1];
             const newSal = this.getSalaryByEloAndLeague(newElo, skillGroup - 1);
             
@@ -207,6 +222,11 @@ export class EloService {
         }
 
         if (elo < skillGroupSoftDownThresholds[skillGroup]) {
+            // Cannot go down anymore (don't make a sg of -1)
+            if (skillGroup === SkillGroups.FOUNDATION) return {
+                newSalary: sal, sgDelta: 0, degreeOfStiffness: DegreeOfStiffness.SOFT,
+            };
+
             return {
                 newSalary: sal, sgDelta: -1, degreeOfStiffness: DegreeOfStiffness.SOFT,
             };
@@ -295,7 +315,7 @@ export class EloService {
             // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
             const currentPlayer = await this.dbService.getPlayerById(p.id);
 
-            if (!currentPlayer?.id) {
+            if (!currentPlayer?.["Player.id"]) {
                 // If they don't exist, create them first
                 await this.dbService.createNewPlayer(p.id, p.name, p.salary, p.skillGroup, p.elo);
             }
@@ -303,6 +323,5 @@ export class EloService {
             // Finally, add an ED for the newest elo value we have.
             await this.dbService.setEloByPlayerId(p.id, p.elo);
         }
-
     }
 }
