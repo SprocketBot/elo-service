@@ -313,6 +313,71 @@ export class DatabaseService {
     }
     /* eslint-enable @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-assignment */
 
+    /* eslint-disable @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-assignment */
+    async startNewEloChainByID(id: number, elo: number): Promise<string> {
+        this.logger.verbose(`Starting new EloChain with elo: ${elo} for player ${id}`);
+
+        try {
+            // Get the UID of the player we're modifying
+            const player = await this.getPlayerById(id);
+            const puid: string = player.uid;
+
+            // Create the new elo datum
+            const ed = {
+                "uid": "_:ed1",
+                "EloDatum.timestamp": new Date(),
+                "EloDatum.elo": elo,
+                "EloDatum.player": {"uid": puid},
+            };
+
+            // Send it to the DB
+            const mu = new dgraph.Mutation();
+            mu.setSetJson(ed);
+            const txn = this.client.newTxn();
+            const result = await txn.mutate(mu);
+            const newEloUid: string = result.getUidsMap().arr_[0][1];
+            await txn.commit();
+
+            // We now use the resulting UID to get the datum we just saved back
+            // from the DB
+            const eloObject = (await this.getEloDatumByUid(newEloUid)).find_elo[0];
+
+            // Break the chain here. Essentially, set player.elodata to
+            // empty, then add back *only* this new ED we just created. The old
+            // EDs will still have their link to the player (theoretically), so
+            // we can still query them.
+            player["Player.elodata"] = [eloObject];
+
+            // Make sure to update the player's elo with the new value
+            player["Player.elo"] = eloObject.elo;
+
+            // Send the new player object back to the DB
+            // Note that this also updates the two elo data in question!
+            const mu2 = new dgraph.Mutation();
+            mu2.setSetJson(player);
+            const req = new dgraph.Request();
+            req.setMutationsList([mu2]);
+            req.setCommitNow(true);
+            await this.client.newTxn().doRequest(req);
+
+            this.logger.verbose(`Transaction committed. Player elo change successful`);
+
+            return eloObject.uid;
+        } catch (e) {
+            this.logger.error(e);
+            this.logger.verbose("Player elo change unsuccessful");
+            this.logger.verbose(`Attempted to save ${elo} for player ${id}`);
+            if (e === dgraph.ERR_ABORTED) {
+                this.logger.log("Transaction aborted.");
+            } else {
+                throw e;
+            }
+        }
+
+        throw new Error("End of Function Unexpected");
+    }
+
+    /* eslint-enable @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-assignment */
     async setEloByUid(uid: string, elo: number): Promise<void> {
         this.logger.verbose(`Saving elo ${elo} to elo datum ${uid}`);
 
