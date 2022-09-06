@@ -11,7 +11,6 @@ import type {
     CalculateEloForMatchInput,
     MatchSummary,
     RoundMetadata,
-    SalaryPayloadItem,
 } from "../elo-connector";
 import {
     GameMode,
@@ -364,20 +363,27 @@ export class DatabaseService {
     /* eslint-enable @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-assignment */
 
     /* eslint-disable @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-assignment */
-    async setSkillGroupAndSalary(deltaP: SalaryPayloadItem): Promise<void> {
-        this.logger.verbose(`Saving player ${deltaP.playerId} with new salary ${deltaP.newSalary}, skill group change ${deltaP.sgDelta}, and stiffness ${deltaP.degreeOfStiffness}`);
+    async setSkillGroupAndSalary(playerId: number, newSalary: number, skillGroupDelta?: number): Promise<void> {
+        this.logger.verbose(`Saving player ${playerId} with new salary ${newSalary}, skill group change ${skillGroupDelta}`);
 
         try {
-            const player = await this.getPlayerById(deltaP.playerId);
-            const newSkillGroup = player["Player.skillGroup"] as number + deltaP.sgDelta;
+            const player = await this.getPlayerById(playerId);
+            
+            const mus: dgraph.Mutation[] = [];
+            
             const mu = new dgraph.Mutation();
-            mu.setSetNquads(`<${player.uid}> <Player.salary> "${deltaP.newSalary}" .`);
+            mu.setSetNquads(`<${player.uid}> <Player.salary> "${newSalary}" .`);
+            mus.push(mu);
 
-            const mu2 = new dgraph.Mutation();
-            mu2.setSetNquads(`<${player.uid}> <Player.skillGroup> "${newSkillGroup}" .`);
+            if (skillGroupDelta) {
+                const newSkillGroup = player["Player.skillGroup"] as number + skillGroupDelta;
+                const mu2 = new dgraph.Mutation();
+                mu2.setSetNquads(`<${player.uid}> <Player.skillGroup> "${newSkillGroup}" .`);
+                mus.push(mu2);
+            }
 
             const req = new dgraph.Request();
-            req.setMutationsList([mu, mu2]);
+            req.setMutationsList(mus);
             req.setCommitNow(true);
             await this.client.newTxn().doRequest(req);
         } catch (e) {
