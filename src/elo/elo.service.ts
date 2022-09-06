@@ -195,7 +195,7 @@ export class EloService {
             const newElo = newElosForRankouts[skillGroup + 1 as SkillGroups][0];
             const newSal = this.getSalaryByEloAndLeague(newElo, skillGroup + 1);
 
-            await this.dbService.setEloByPlayerId(pid, newElo);
+            await this.dbService.startNewEloChainByID(pid, newElo);
             
             return {
                 newSalary: newSal,
@@ -214,7 +214,7 @@ export class EloService {
             const newElo = newElosForRankouts[skillGroup - 1 as SkillGroups][1];
             const newSal = this.getSalaryByEloAndLeague(newElo, skillGroup - 1);
             
-            await this.dbService.setEloByPlayerId(pid, newElo);
+            await this.dbService.startNewEloChainByID(pid, newElo);
             
             return {
                 newSalary: newSal,
