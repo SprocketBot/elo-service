@@ -345,11 +345,12 @@ export class DatabaseService {
             // empty, then add back *only* this new ED we just created. The old
             // EDs will still have their link to the player (theoretically), so
             // we can still query them.
-            const elos = player["Player.elodata"];
-
+            const elos: any[] = player["Player.elodata"];
             for (const e of elos) {
                 await this.invalidateEloByUid(e.uid as string);
             }
+            elos.push(eloObject);
+            player["Player.elodata"] = elos;
 
             // Make sure to update the player's elo with the new value
             player["Player.elo"] = eloObject["EloDatum.elo"];
