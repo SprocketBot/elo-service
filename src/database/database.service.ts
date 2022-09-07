@@ -345,6 +345,7 @@ export class DatabaseService {
             // empty, then add back *only* this new ED we just created. The old
             // EDs will still have their link to the player (theoretically), so
             // we can still query them.
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
             const elos: any[] = player["Player.elodata"];
             for (const e of elos) {
                 await this.invalidateEloByUid(e.uid as string);
@@ -454,7 +455,7 @@ export class DatabaseService {
     /* eslint-enable @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-assignment */
 
     /* eslint-disable @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-assignment */
-    async setSkillGroupAndSalary(playerId: number, newSalary: number, skillGroupDelta?: number): Promise<void> {
+    async setSalaryAndModifySkillGroup(playerId: number, newSalary: number, skillGroupDelta?: number): Promise<void> {
         this.logger.verbose(`Saving player ${playerId} with new salary ${newSalary}, skill group change ${skillGroupDelta}`);
 
         try {
@@ -472,6 +473,38 @@ export class DatabaseService {
                 mu2.setSetNquads(`<${player.uid}> <Player.skillGroup> "${newSkillGroup}" .`);
                 mus.push(mu2);
             }
+
+            const req = new dgraph.Request();
+            req.setMutationsList(mus);
+            req.setCommitNow(true);
+            await this.client.newTxn().doRequest(req);
+        } catch (e) {
+            this.logger.log("Could not set skill group and salary for player.");
+            if (e === dgraph.ERR_ABORTED) {
+                this.logger.log("Transaction aborted.");
+            } else {
+                throw e;
+            }
+        }
+    }
+    /* eslint-enable @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-assignment */
+
+    /* eslint-disable @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-assignment */
+    async setSalaryAndSkillGroup(playerId: number, newSalary: number, skillGroup: SkillGroups): Promise<void> {
+        this.logger.verbose(`Saving player ${playerId} with new salary ${newSalary}, skill group ${skillGroup}`);
+
+        try {
+            const player = await this.getPlayerById(playerId);
+            
+            const mus: dgraph.Mutation[] = [];
+            
+            const mu = new dgraph.Mutation();
+            mu.setSetNquads(`<${player.uid}> <Player.salary> "${newSalary}" .`);
+            mus.push(mu);
+
+            const mu2 = new dgraph.Mutation();
+            mu2.setSetNquads(`<${player.uid}> <Player.skillGroup> "${skillGroup as number}" .`);
+            mus.push(mu2);
 
             const req = new dgraph.Request();
             req.setMutationsList(mus);

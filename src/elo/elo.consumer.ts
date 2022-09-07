@@ -50,4 +50,13 @@ export class EloConsumer {
         await this.eloService.addPlayers(input);
         return {};
     }
+
+    @Process(EloEndpoint.SGChange)
+    async changeSkillGroup(job: Job): Promise<EloOutput<EloEndpoint.SGChange>> {
+        const input = EloSchemas[EloEndpoint.SGChange].input.parse(job.data);
+        this.logger.verbose(`Changing skill group for player. Inputs: ${JSON.stringify(input)}`);
+        
+        await this.eloService.changeSkillGroup(input);
+        return {};
+    }
 }
