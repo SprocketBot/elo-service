@@ -4,7 +4,6 @@ import {SkillGroups} from "../../elo/elo.types";
 
 export const ManualSkillGroupChangeSchema = z.object({
     id: z.number(),
-    name: z.string(),
     skillGroup: z.nativeEnum(SkillGroups),
     salary: z.number(),
 });
