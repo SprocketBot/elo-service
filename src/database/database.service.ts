@@ -283,7 +283,7 @@ export class DatabaseService {
             elos.push(eloObject);
 
             // Make sure to update the player's elo with the new value
-            player["Player.elo"] = eloObject.elo;
+            player["Player.elo"] = eloObject["EloDatum.elo"];
 
             // Send the new player object back to the DB
             // Note that this also updates the two elo data in question!
@@ -348,7 +348,7 @@ export class DatabaseService {
             player["Player.elodata"] = [eloObject];
 
             // Make sure to update the player's elo with the new value
-            player["Player.elo"] = eloObject.elo;
+            player["Player.elo"] = eloObject["EloDatum.elo"];
 
             // Send the new player object back to the DB
             // Note that this also updates the two elo data in question!
