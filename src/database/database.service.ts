@@ -517,7 +517,7 @@ export class DatabaseService {
             const lastTwoWeeksElo = result["Player.elodata"].filter(e => {
                 const eloDate = new Date(e["EloDatum.timestamp"] as string);
                 return eloDate > twoWeeksAgo;
-            }).filter(e => !e.invalidated)
+            }).filter(e => !e["EloDatum.invalidated"])
                 .map(e => e["EloDatum.elo"] as number) as number[];
 
             const minElo = Math.min(...lastTwoWeeksElo);
