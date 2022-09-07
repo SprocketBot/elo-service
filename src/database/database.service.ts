@@ -503,6 +503,7 @@ export class DatabaseService {
                   uid
                   EloDatum.timestamp
                   EloDatum.elo
+                  EloDatum.invalidated
                 }
               }}
             `;
@@ -516,7 +517,8 @@ export class DatabaseService {
             const lastTwoWeeksElo = result["Player.elodata"].filter(e => {
                 const eloDate = new Date(e["EloDatum.timestamp"] as string);
                 return eloDate > twoWeeksAgo;
-            }).map(e => e["EloDatum.elo"] as number) as number[];
+            }).filter(e => !e.invalidated)
+                .map(e => e["EloDatum.elo"] as number) as number[];
 
             const minElo = Math.min(...lastTwoWeeksElo);
             const maxElo = Math.max(...lastTwoWeeksElo);
