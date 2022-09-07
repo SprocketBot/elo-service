@@ -345,7 +345,11 @@ export class DatabaseService {
             // empty, then add back *only* this new ED we just created. The old
             // EDs will still have their link to the player (theoretically), so
             // we can still query them.
-            player["Player.elodata"] = [eloObject];
+            const elos = player["Player.elodata"];
+
+            for (const e of elos) {
+                await this.invalidateEloByUid(e.uid as string);
+            }
 
             // Make sure to update the player's elo with the new value
             player["Player.elo"] = eloObject["EloDatum.elo"];
@@ -383,6 +387,27 @@ export class DatabaseService {
         try {
             const mu = new dgraph.Mutation();
             mu.setSetNquads(`<${uid}> <EloDatum.elo> "${elo}" .`);
+
+            const req = new dgraph.Request();
+            req.setMutationsList([mu]);
+            req.setCommitNow(true);
+            await this.client.newTxn().doRequest(req);
+        } catch (e) {
+            this.logger.log(`Could not set elo for datum ${uid}.`);
+            if (e === dgraph.ERR_ABORTED) {
+                this.logger.log("Transaction aborted.");
+            } else {
+                throw e;
+            }
+        }
+    }
+
+    async invalidateEloByUid(uid: string): Promise<void> {
+        this.logger.verbose(`Invalidating elo datum ${uid}`);
+
+        try {
+            const mu = new dgraph.Mutation();
+            mu.setSetNquads(`<${uid}> <EloDatum.invalidated> "true" .`);
 
             const req = new dgraph.Request();
             req.setMutationsList([mu]);
