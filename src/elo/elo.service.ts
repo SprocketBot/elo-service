@@ -3,6 +3,7 @@ import {Injectable, Logger} from "@nestjs/common";
 import {DatabaseService} from "../database/database.service";
 import type {
     CalculateEloForMatchInput,
+    ManualSkillGroupChange,
     MatchSummary,
     NewPlayer,
     SalaryPayloadItem,
@@ -140,7 +141,7 @@ export class EloService {
                 // rankup/down)
                 // This elo needs to be the *salary* ELO.
                 const elo = await this.dbService.getSalaryEloByPlayerId(p["Player.id"] as number);
-                const sal = this.getSalaryByEloAndLeague(elo, sg);
+                const sal = this.getSalaryByEloAndSkillGroup(elo, sg);
 
                 let deltaP: SalaryPayloadItem;
 
@@ -160,7 +161,7 @@ export class EloService {
 
                 // Adjust salary and skill group in DB
                 // ONLY change skill group if it is a forced rankout, otherwise if soft, then don't make the change already
-                await this.dbService.setSkillGroupAndSalary(
+                await this.dbService.setSalaryAndModifySkillGroup(
                     deltaP.playerId,
                     deltaP.newSalary,
                     deltaP.rankout && deltaP.rankout?.degreeOfStiffness === DegreeOfStiffness.HARD ? deltaP.rankout.skillGroupChange === SkillGroupDelta.UP ? 1 : -1 : undefined,
@@ -174,7 +175,7 @@ export class EloService {
         return payload;
     }
 
-    getSalaryByEloAndLeague(elo: number, skillGroup: SkillGroups): number {
+    getSalaryByEloAndSkillGroup(elo: number, skillGroup: SkillGroups): number {
         this.logger.verbose(`Looking up salary in skillGroup ${skillGroup} with ${elo}.`);
         const eloMins = salaryLookup[skillGroup];
 
@@ -187,13 +188,24 @@ export class EloService {
         throw new Error(`Unable to find matching salary for elo ${elo} in skill group ${skillGroup}`);
     }
 
+    getEloBySalaryAndSkillGroup(salary: number, skillGroup: SkillGroups): number {
+        const eloToSalary = salaryLookup[skillGroup];
+
+        if (eloToSalary[salary]) {
+            return eloToSalary[salary][1];
+        }
+        this.logger.verbose(`WARNING: Salary ${salary} does not exist in skill group ${skillGroup}. Setting player to max salary for their skill group.`);
+        return eloToSalary[0][1];
+
+    }
+
     async checkRankouts(pid: number, sal: number, elo: number, skillGroup: SkillGroups): Promise<Omit<SalaryPayloadItem, "playerId">> {
         if (elo > skillGroupUpThresholds[skillGroup]) {
             // Cannot go up anymore
             if (skillGroup === SkillGroups.PREMIER) return {newSalary: sal};
 
             const newElo = newElosForRankouts[skillGroup + 1 as SkillGroups][0];
-            const newSal = this.getSalaryByEloAndLeague(newElo, skillGroup + 1);
+            const newSal = this.getSalaryByEloAndSkillGroup(newElo, skillGroup + 1);
 
             await this.dbService.startNewEloChainByID(pid, newElo);
             
@@ -212,7 +224,7 @@ export class EloService {
             if (skillGroup === SkillGroups.FOUNDATION) return {newSalary: sal};
 
             const newElo = newElosForRankouts[skillGroup - 1 as SkillGroups][1];
-            const newSal = this.getSalaryByEloAndLeague(newElo, skillGroup - 1);
+            const newSal = this.getSalaryByEloAndSkillGroup(newElo, skillGroup - 1);
             
             await this.dbService.startNewEloChainByID(pid, newElo);
             
@@ -231,7 +243,7 @@ export class EloService {
             if (skillGroup === SkillGroups.FOUNDATION) return {newSalary: sal};
 
             const newElo = newElosForRankouts[skillGroup - 1 as SkillGroups][1];
-            const newSal = this.getSalaryByEloAndLeague(newElo, skillGroup - 1);
+            const newSal = this.getSalaryByEloAndSkillGroup(newElo, skillGroup - 1);
 
             return {
                 newSalary: sal,
@@ -313,8 +325,6 @@ export class EloService {
         this.logger.verbose(`${r} End recalcNcps`);
     }
 
-    // TODO: Consider refactoring this and other admin methods to a
-    // 'DatabaseConsumer' class like we do with the other elo jobs
     async addPlayers(input: NewPlayer[]): Promise<void> {
         this.logger.verbose("Adding new players to ELODB.");
 
@@ -332,5 +342,12 @@ export class EloService {
             // Finally, add an ED for the newest elo value we have.
             await this.dbService.setEloByPlayerId(p.id, p.elo);
         }
+    }
+
+    async changeSkillGroup(input: ManualSkillGroupChange): Promise<void> {
+        const newElo = this.getEloBySalaryAndSkillGroup(input.salary, input.skillGroup);
+
+        await this.dbService.setSalaryAndSkillGroup(input.id, input.salary, input.skillGroup);
+        await this.dbService.startNewEloChainByID(input.id, newElo);
     }
 }
