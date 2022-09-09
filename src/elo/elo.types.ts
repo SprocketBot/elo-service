@@ -19,11 +19,11 @@ export enum GameMode {
 }
 
 export enum SkillGroups {
-    FOUNDATION = 0,
-    ACADEMY = 1,
-    CHAMPION = 2,
-    MASTER = 3,
-    PREMIER = 4,
+    PREMIER = 1,
+    MASTER = 2,
+    CHAMPION = 3,
+    ACADEMY = 4,
+    FOUNDATION = 5,
 }
 
 export const NUM_SKILL_GROUPS = 5;

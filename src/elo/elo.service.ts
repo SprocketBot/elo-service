@@ -204,8 +204,8 @@ export class EloService {
             // Cannot go up anymore
             if (skillGroup === SkillGroups.PREMIER) return {newSalary: sal};
 
-            const newElo = newElosForRankouts[skillGroup + 1 as SkillGroups][0];
-            const newSal = this.getSalaryByEloAndSkillGroup(newElo, skillGroup + 1);
+            const newElo = newElosForRankouts[skillGroup - 1 as SkillGroups][0];
+            const newSal = this.getSalaryByEloAndSkillGroup(newElo, skillGroup - 1);
 
             await this.dbService.startNewEloChainByID(pid, newElo);
             
@@ -223,8 +223,8 @@ export class EloService {
             // Cannot go down anymore (don't make a sg of -1)
             if (skillGroup === SkillGroups.FOUNDATION) return {newSalary: sal};
 
-            const newElo = newElosForRankouts[skillGroup - 1 as SkillGroups][1];
-            const newSal = this.getSalaryByEloAndSkillGroup(newElo, skillGroup - 1);
+            const newElo = newElosForRankouts[skillGroup + 1 as SkillGroups][1];
+            const newSal = this.getSalaryByEloAndSkillGroup(newElo, skillGroup + 1);
             
             await this.dbService.startNewEloChainByID(pid, newElo);
             
@@ -242,8 +242,8 @@ export class EloService {
             // Cannot go down anymore (don't make a sg of -1)
             if (skillGroup === SkillGroups.FOUNDATION) return {newSalary: sal};
 
-            const newElo = newElosForRankouts[skillGroup - 1 as SkillGroups][1];
-            const newSal = this.getSalaryByEloAndSkillGroup(newElo, skillGroup - 1);
+            const newElo = newElosForRankouts[skillGroup + 1 as SkillGroups][1];
+            const newSal = this.getSalaryByEloAndSkillGroup(newElo, skillGroup + 1);
 
             return {
                 newSalary: sal,
