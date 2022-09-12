@@ -19,10 +19,12 @@ import {EloService} from "./elo.service";
                     redis: {
                         host: configService.get<string>("REDIS_HOST"),
                         port: parseInt(configService.get<string>("REDIS_PORT") ?? "6379"),
-                        tls: {
-                            host: configService.get<string>("REDIS_HOST"),
-                            servername: configService.get<string>("REDIS_HOST"),
-                        },
+                        tls: configService.get<boolean>("REDIS_SECURE")
+                            ? {
+                                    host: configService.get<string>("REDIS_HOST"),
+                                    servername: configService.get<string>("REDIS_HOST"),
+                                }
+                            : undefined,
                         keyPrefix: `${configService.get<string>("REDIS_PREFIX")}:bull`,
                     },
                     prefix: `${configService.get<string>("REDIS_PREFIX")}:bull`,
