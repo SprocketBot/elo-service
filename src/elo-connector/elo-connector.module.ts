@@ -2,6 +2,7 @@ import type {BullModuleOptions} from "@nestjs/bull";
 import {BullModule} from "@nestjs/bull";
 import {Module} from "@nestjs/common";
 import {ConfigModule, ConfigService} from "@nestjs/config";
+import {readFileSync} from "fs";
 
 import {EloConnectorConsumer} from "./elo-connector.consumer";
 import {EloConnectorService} from "./elo-connector.service";
@@ -15,7 +16,8 @@ import {EloBullQueue} from "./elo-connector.types";
                 redis: {
                     host: configService.get<string>("REDIS_HOST"),
                     port: 80,
-                    password: configService.get<string>("REDIS_PASSWORD"),
+                    password: readFileSync("./secret/redis-password.txt").toString()
+                        .trim(),
                     tls: {
                         host: configService.get<string>("REDIS_HOST"),
                         servername: configService.get<string>("REDIS_HOST"),
