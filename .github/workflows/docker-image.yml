@@ -30,7 +30,7 @@ jobs:
     - name: Build And Push Image
       uses: docker/build-push-action@v3
       with:
-        context: .
+        #context: .
         push: true
         tags: ${{secrets.docker_username}}/elo-service:${{ steps.extract_branch.outputs.branch }}
         platforms: linux/amd64
