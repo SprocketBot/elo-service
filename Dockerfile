@@ -6,4 +6,4 @@ COPY ./ ./
 RUN npm i --location=global @nestjs/cli && npm i
 RUN npm run build
 RUN npm run test
-ENTRYPOINT node /app/core/dist/main.js
+ENTRYPOINT node /app/dist/main.js
