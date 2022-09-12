@@ -17,7 +17,7 @@ import {EloService} from "./elo.service";
             useFactory: async (configService: ConfigService): Promise<BullModuleOptions> => ({
                 redis: {
                     host: configService.get<string>("REDIS_HOST"),
-                    port: 80,
+                    port: parseInt(configService.get<string>("REDIS_PORT") ?? "6379"),
                     password: readFileSync("./secret/redis-password.txt").toString()
                         .trim(),
                     tls: {
