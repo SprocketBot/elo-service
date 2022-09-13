@@ -191,11 +191,12 @@ export class EloService {
     getEloBySalaryAndSkillGroup(salary: number, skillGroup: SkillGroups): number {
         const eloToSalary = salaryLookup[skillGroup];
 
-        if (eloToSalary[salary]) {
-            return eloToSalary[salary][1];
+        const newElo = eloToSalary.filter(p => p[1] === salary);
+        if (newElo) {
+            return newElo[0][0];
         }
         this.logger.verbose(`WARNING: Salary ${salary} does not exist in skill group ${skillGroup}. Setting player to max salary for their skill group.`);
-        return eloToSalary[0][1];
+        return eloToSalary[0][0];
 
     }
 
