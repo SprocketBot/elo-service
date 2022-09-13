@@ -514,6 +514,7 @@ export class DatabaseService {
             await this.client.newTxn().doRequest(req);
         } catch (e) {
             this.logger.log("Could not set skill group and salary for player.");
+            this.logger.error(e);
             if (e === dgraph.ERR_ABORTED) {
                 this.logger.log("Transaction aborted.");
             } else {
