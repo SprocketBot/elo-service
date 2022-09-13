@@ -29,6 +29,7 @@ export class DatabaseService {
     private client: DgraphClient;
 
     constructor(readonly playerEloRepository: PlayerEloRepository, readonly config: ConfigService) {
+        this.logger.debug(configService.get<string>("DGRAPH_DATABASE_URL"));
         if (config.get<boolean>("DGRAPH_CLOUD")) {
             this.clientStub = dgraph.clientStubFromCloudEndpoint(
                 process.env.DGRAPH_DATABASE_URL!,
@@ -522,6 +523,7 @@ export class DatabaseService {
             await this.client.newTxn().doRequest(req);
         } catch (e) {
             this.logger.log("Could not set skill group and salary for player.");
+            this.logger.error(e);
             if (e === dgraph.ERR_ABORTED) {
                 this.logger.log("Transaction aborted.");
             } else {

@@ -1,3 +1,4 @@
+import {ConfigModule} from "@nestjs/config";
 import type {TestingModule} from "@nestjs/testing";
 import {Test} from "@nestjs/testing";
 
@@ -11,6 +12,7 @@ describe("DatabaseService", () => {
         const module: TestingModule = await Test.createTestingModule({
             imports: [
                 PlayerEloRepository,
+                ConfigModule.forRoot(),
             ],
             providers: [DatabaseService, PlayerEloRepository],
         }).compile();

@@ -8,7 +8,7 @@ import {EloModule} from "./elo/elo.module";
 
 @Module({
     imports: [
-        ConfigModule.forRoot(),
+        ConfigModule.forRoot({isGlobal: true}),
         EloModule,
         DatabaseModule,
     ],
