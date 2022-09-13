@@ -1,6 +1,7 @@
 import {Injectable, Logger} from "@nestjs/common";
 import type {DgraphClient, DgraphClientStub} from "dgraph-js";
 import dgraph from "dgraph-js";
+import {readFileSync} from "fs";
 
 import type {
     Player,
@@ -29,7 +30,8 @@ export class DatabaseService {
     constructor(readonly playerEloRepository: PlayerEloRepository) {
         this.clientStub = dgraph.clientStubFromCloudEndpoint(
             process.env.DGRAPH_DATABASE_URL!,
-            process.env.DGRAPH_API_KEY!,
+            readFileSync("./secret/dgraph-api-key.txt").toString()
+                .trim(),
         );
 
         this.client = new dgraph.DgraphClient(this.clientStub);
