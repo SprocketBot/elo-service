@@ -1,4 +1,5 @@
 import {Injectable, Logger} from "@nestjs/common";
+import {ConfigService} from "@nestjs/config";
 import type {DgraphClient, DgraphClientStub} from "dgraph-js";
 import dgraph from "dgraph-js";
 import {readFileSync} from "fs";
@@ -27,12 +28,20 @@ export class DatabaseService {
 
     private client: DgraphClient;
 
-    constructor(readonly playerEloRepository: PlayerEloRepository) {
-        this.clientStub = dgraph.clientStubFromCloudEndpoint(
-            process.env.DGRAPH_DATABASE_URL!,
-            readFileSync("./secret/dgraph-api-key.txt").toString()
-                .trim(),
-        );
+    constructor(readonly playerEloRepository: PlayerEloRepository, readonly config: ConfigService) {
+        this.logger.debug(config.get<string>("DGRAPH_DATABASE_URL"));
+        if (config.get<boolean>("DGRAPH_CLOUD")) {
+            this.clientStub = dgraph.clientStubFromCloudEndpoint(
+                process.env.DGRAPH_DATABASE_URL!,
+                readFileSync("./secret/dgraph-api-key.txt").toString()
+                    .trim(),
+            );
+        } else {
+            this.clientStub = new dgraph.DgraphClientStub(
+                process.env.DGRAPH_DATABASE_URL,
+                dgraph.grpc.credentials.createInsecure(),
+            );
+        }
 
         this.client = new dgraph.DgraphClient(this.clientStub);
     }
@@ -462,9 +471,9 @@ export class DatabaseService {
 
         try {
             const player = await this.getPlayerById(playerId);
-            
+
             const mus: dgraph.Mutation[] = [];
-            
+
             const mu = new dgraph.Mutation();
             mu.setSetNquads(`<${player.uid}> <Player.salary> "${newSalary}" .`);
             mus.push(mu);
@@ -497,9 +506,9 @@ export class DatabaseService {
 
         try {
             const player = await this.getPlayerById(playerId);
-            
+
             const mus: dgraph.Mutation[] = [];
-            
+
             const mu = new dgraph.Mutation();
             mu.setSetNquads(`<${player.uid}> <Player.salary> "${newSalary}" .`);
             mus.push(mu);
@@ -514,6 +523,7 @@ export class DatabaseService {
             await this.client.newTxn().doRequest(req);
         } catch (e) {
             this.logger.log("Could not set skill group and salary for player.");
+            this.logger.error(e);
             if (e === dgraph.ERR_ABORTED) {
                 this.logger.log("Transaction aborted.");
             } else {
@@ -682,7 +692,7 @@ export class DatabaseService {
             }
 
             result.elodata = newEDs;
-            
+
             this.logger.verbose(`Received ${JSON.stringify(result)}`);
             return result as Round;
         } catch (e) {
