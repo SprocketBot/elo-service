@@ -29,7 +29,7 @@ export class DatabaseService {
     private client: DgraphClient;
 
     constructor(readonly playerEloRepository: PlayerEloRepository, readonly config: ConfigService) {
-        this.logger.debug(configService.get<string>("DGRAPH_DATABASE_URL"));
+        this.logger.debug(config.get<string>("DGRAPH_DATABASE_URL"));
         if (config.get<boolean>("DGRAPH_CLOUD")) {
             this.clientStub = dgraph.clientStubFromCloudEndpoint(
                 process.env.DGRAPH_DATABASE_URL!,
