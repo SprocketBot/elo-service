@@ -51,6 +51,15 @@ export class EloConsumer {
         return {};
     }
 
+    @Process(EloEndpoint.AddPlayerBySalary)
+    async addPlayerBySalary(job: Job): Promise<EloOutput<EloEndpoint.AddPlayerBySalary>> {
+        const input = EloSchemas[EloEndpoint.AddPlayerBySalary].input.parse(job.data);
+        this.logger.verbose(`Adding New Players to ELODB with inputs: ${JSON.stringify(input)}`);
+
+        await this.eloService.addPlayerBySalary(input);
+        return {};
+    }
+
     @Process(EloEndpoint.SGChange)
     async changeSkillGroup(job: Job): Promise<EloOutput<EloEndpoint.SGChange>> {
         const input = EloSchemas[EloEndpoint.SGChange].input.parse(job.data);

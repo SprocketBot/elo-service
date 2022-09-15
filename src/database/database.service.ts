@@ -102,6 +102,7 @@ export class DatabaseService {
             return result.getJson().find_player[0];
         } catch (e) {
             this.logger.log("getPlayerById unsuccessful");
+            this.logger.error(e);
             if (e === dgraph.ERR_ABORTED) {
                 this.logger.log("Transaction aborted.");
             } else {
