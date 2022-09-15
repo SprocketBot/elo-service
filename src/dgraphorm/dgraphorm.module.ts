@@ -8,6 +8,9 @@ import {
     grpc,
 } from "dgraph-js";
 
+import {DgraphRepository} from "./dgraphorm.service";
+import type {Class} from "./dgraphorm.types";
+
 @Module({})
 // eslint-disable-next-line @typescript-eslint/no-extraneous-class
 export class DgraphOrmModule {
@@ -23,9 +26,12 @@ export class DgraphOrmModule {
             console.log(Reflect.getMetadata("DGRAPHSCHEMAOPTIONS", e));
             console.log(Reflect.getMetadata("DGRAPHFIELDS", e));
         
-            return e;
+            return {
+                provide: e.name,
+                // @ts-expect-error Make it work!
+                useFactory: async (): Promise<DgraphRepository<Class<typeof e>>> => new DgraphRepository<Class<typeof e>>(e),
+            };
         });
-        entities;
 
         return {
             module: DgraphOrmModule,
@@ -45,6 +51,10 @@ export class DgraphOrmModule {
                         return new DgraphClient(clientStub);
                     },
                 },
+                ...entities,
+            ],
+            exports: [
+                ...entities,
             ],
         };
     }
