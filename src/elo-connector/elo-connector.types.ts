@@ -9,6 +9,7 @@ export enum EloEndpoint {
     CalculateEloForMatch = "CalculateEloForMatch",
     CalculateEloForNcp = "CalculateEloForNcp",
     AddNewPlayers = "AddNewPlayers",
+    AddPlayerBySalary = "AddPlayerBySalary",
     SGChange = "SGChange",
 }
 
@@ -28,6 +29,14 @@ export const EloSchemas = {
     [EloEndpoint.AddNewPlayers]: {
         input: Schemas.AddPlayers_Input,
         output: Schemas.AddPlayers_Output,
+    },
+    [EloEndpoint.AddNewPlayers]: {
+        input: Schemas.AddPlayers_Input,
+        output: Schemas.AddPlayers_Output,
+    },
+    [EloEndpoint.AddPlayerBySalary]: {
+        input: Schemas.AddPlayerBySalary_Input,
+        output: Schemas.AddPlayerBySalary_Output,
     },
     [EloEndpoint.SGChange]: {
         input: Schemas.SGChange_Input,
