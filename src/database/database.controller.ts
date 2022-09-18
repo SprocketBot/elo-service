@@ -11,8 +11,18 @@ export class DatabaseController {
         return this.databaseService.getAllPlayers();
     }
 
+    @Get("elo")
+    async elo(): Promise<unknown> {
+        return this.databaseService.getAllEloData();
+    }
+
     @Get("rounds")
     async rounds(): Promise<unknown> {
         return this.databaseService.getAllRounds();
+    }
+
+    @Get("roundelo")
+    async roundelo(): Promise<unknown> {
+        return this.databaseService.getRoundElo();
     }
 }
