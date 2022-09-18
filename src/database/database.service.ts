@@ -1,4 +1,5 @@
 import {Injectable, Logger} from "@nestjs/common";
+import {ConfigService} from "@nestjs/config";
 import type {DgraphClient, DgraphClientStub} from "dgraph-js";
 import dgraph from "dgraph-js";
 import {readFileSync} from "fs";
@@ -27,12 +28,20 @@ export class DatabaseService {
 
     private client: DgraphClient;
 
-    constructor(readonly playerEloRepository: PlayerEloRepository) {
-        this.clientStub = dgraph.clientStubFromCloudEndpoint(
-            process.env.DGRAPH_DATABASE_URL!,
-            readFileSync("./secret/dgraph-api-key.txt").toString()
-                .trim(),
-        );
+    constructor(readonly playerEloRepository: PlayerEloRepository, readonly config: ConfigService) {
+        this.logger.debug(config.get<string>("DGRAPH_DATABASE_URL"));
+        if (config.get<boolean>("DGRAPH_CLOUD")) {
+            this.clientStub = dgraph.clientStubFromCloudEndpoint(
+                process.env.DGRAPH_DATABASE_URL!,
+                readFileSync("./secret/dgraph-api-key.txt").toString()
+                    .trim(),
+            );
+        } else {
+            this.clientStub = new dgraph.DgraphClientStub(
+                process.env.DGRAPH_DATABASE_URL,
+                dgraph.grpc.credentials.createInsecure(),
+            );
+        }
 
         this.client = new dgraph.DgraphClient(this.clientStub);
     }
@@ -50,10 +59,10 @@ export class DatabaseService {
                             }`;
             const result = await txn.query(query);
             await txn.commit();
-            this.logger.verbose(`Getting elo for player ${id}: ${result.getJson().find_player[0].elo}.`);
+            this.logger.verbose(`Getting elo for player ${id}: ${result.getJson().find_player[0]["Player.elo"]}.`);
             return result.getJson().find_player[0]["Player.elo"] as number;
         } catch (e) {
-            this.logger.log("Query unsuccessful");
+            this.logger.log("getEloByPlayerId unsuccessful");
             if (e === dgraph.ERR_ABORTED) {
                 this.logger.log("Transaction aborted.");
             } else {
@@ -92,7 +101,8 @@ export class DatabaseService {
             await txn.commit();
             return result.getJson().find_player[0];
         } catch (e) {
-            this.logger.log("Query unsuccessful");
+            this.logger.log("getPlayerById unsuccessful");
+            this.logger.error(e);
             if (e === dgraph.ERR_ABORTED) {
                 this.logger.log("Transaction aborted.");
             } else {
@@ -130,7 +140,7 @@ export class DatabaseService {
             await txn.commit();
             return result.getJson().find_elo[0];
         } catch (e) {
-            this.logger.log("Query unsuccessful");
+            this.logger.log("getEloDatumByTimestamp unsuccessful");
             if (e === dgraph.ERR_ABORTED) {
                 this.logger.log("Transaction aborted.");
             } else {
@@ -172,7 +182,7 @@ export class DatabaseService {
             await txn.commit();
             return result.getJson(); // Refactor to extract from the array of results *here* instead of at point of call
         } catch (e) {
-            this.logger.log("Query unsuccessful");
+            this.logger.log("getEloDatumByUid unsuccessful");
             if (e === dgraph.ERR_ABORTED) {
                 this.logger.log("Transaction aborted.");
             } else {
@@ -301,7 +311,7 @@ export class DatabaseService {
             return eloObject.uid;
         } catch (e) {
             this.logger.error(e);
-            this.logger.verbose("Player elo change unsuccessful");
+            this.logger.verbose("setEloByPlayerId: Player elo change unsuccessful");
             this.logger.verbose(`Attempted to save ${elo} for player ${id}`);
             if (e === dgraph.ERR_ABORTED) {
                 this.logger.log("Transaction aborted.");
@@ -367,12 +377,12 @@ export class DatabaseService {
             req.setCommitNow(true);
             await this.client.newTxn().doRequest(req);
 
-            this.logger.verbose(`Transaction committed. Player elo change successful`);
+            this.logger.verbose(`Transaction committed. Player elo chain start successful`);
 
             return eloObject.uid;
         } catch (e) {
             this.logger.error(e);
-            this.logger.verbose("Player elo change unsuccessful");
+            this.logger.verbose("startNewEloChainByID unsuccessful");
             this.logger.verbose(`Attempted to save ${elo} for player ${id}`);
             if (e === dgraph.ERR_ABORTED) {
                 this.logger.log("Transaction aborted.");
@@ -397,7 +407,7 @@ export class DatabaseService {
             req.setCommitNow(true);
             await this.client.newTxn().doRequest(req);
         } catch (e) {
-            this.logger.log(`Could not set elo for datum ${uid}.`);
+            this.logger.log(`setEloByUid: Could not set elo for datum ${uid}.`);
             if (e === dgraph.ERR_ABORTED) {
                 this.logger.log("Transaction aborted.");
             } else {
@@ -418,7 +428,7 @@ export class DatabaseService {
             req.setCommitNow(true);
             await this.client.newTxn().doRequest(req);
         } catch (e) {
-            this.logger.log(`Could not set elo for datum ${uid}.`);
+            this.logger.log(`invalidateEloByUid: Could not invalidate datum ${uid}.`);
             if (e === dgraph.ERR_ABORTED) {
                 this.logger.log("Transaction aborted.");
             } else {
@@ -444,7 +454,7 @@ export class DatabaseService {
             await txn.commit();
             return queryResult.query;
         } catch (e) {
-            this.logger.log("Could not get players in skill group.");
+            this.logger.log("getPlayersInSkillGroup: Could not get players in skill group.");
             if (e === dgraph.ERR_ABORTED) {
                 this.logger.log("Transaction aborted.");
             } else {
@@ -462,9 +472,9 @@ export class DatabaseService {
 
         try {
             const player = await this.getPlayerById(playerId);
-            
+
             const mus: dgraph.Mutation[] = [];
-            
+
             const mu = new dgraph.Mutation();
             mu.setSetNquads(`<${player.uid}> <Player.salary> "${newSalary}" .`);
             mus.push(mu);
@@ -481,7 +491,7 @@ export class DatabaseService {
             req.setCommitNow(true);
             await this.client.newTxn().doRequest(req);
         } catch (e) {
-            this.logger.log("Could not set skill group and salary for player.");
+            this.logger.log("setSalaryAndModifySkillGroup: Could not modify skill group and set salary for player.");
             if (e === dgraph.ERR_ABORTED) {
                 this.logger.log("Transaction aborted.");
             } else {
@@ -497,9 +507,9 @@ export class DatabaseService {
 
         try {
             const player = await this.getPlayerById(playerId);
-            
+
             const mus: dgraph.Mutation[] = [];
-            
+
             const mu = new dgraph.Mutation();
             mu.setSetNquads(`<${player.uid}> <Player.salary> "${newSalary}" .`);
             mus.push(mu);
@@ -513,7 +523,8 @@ export class DatabaseService {
             req.setCommitNow(true);
             await this.client.newTxn().doRequest(req);
         } catch (e) {
-            this.logger.log("Could not set skill group and salary for player.");
+            this.logger.log("setSalaryAndSkillGroup: Could not set skill group and salary for player.");
+            this.logger.error(e);
             if (e === dgraph.ERR_ABORTED) {
                 this.logger.log("Transaction aborted.");
             } else {
@@ -562,7 +573,7 @@ export class DatabaseService {
             return (minElo + maxElo + nowElo) / 3.0;
 
         } catch (e) {
-            this.logger.log(`Could not get salary elo for player ${id}`);
+            this.logger.log(`getSalaryEloByPlayerId: Could not get salary elo for player ${id}`);
             if (e === dgraph.ERR_ABORTED) {
                 this.logger.log("Transaction aborted.");
             } else {
@@ -610,7 +621,7 @@ export class DatabaseService {
             return result.getUidsMap().arr_[0][1] as string;
         } catch (e) {
             this.logger.error(e);
-            this.logger.log("Round save mutation unsuccessful.");
+            this.logger.log("saveRoundWithEloDatum: Round save mutation unsuccessful.");
             if (e === dgraph.ERR_ABORTED) {
                 this.logger.log("Transaction aborted.");
             } else {
@@ -640,7 +651,7 @@ export class DatabaseService {
             const result = await this.client.newTxn().doRequest(req);
             return result.getUidsMap().arr_[0][1] as string;
         } catch (e) {
-            this.logger.log("Query unsuccessful");
+            this.logger.log("saveSeriesWithRounds: Saving series unsuccessful");
             if (e === dgraph.ERR_ABORTED) {
                 this.logger.log("Transaction aborted.");
             } else {
@@ -682,11 +693,11 @@ export class DatabaseService {
             }
 
             result.elodata = newEDs;
-            
+
             this.logger.verbose(`Received ${JSON.stringify(result)}`);
             return result as Round;
         } catch (e) {
-            this.logger.log(`Could not get elo data for round ${roundId}`);
+            this.logger.log(`getRoundWithEloData: Could not get elo data for round ${roundId}`);
             if (e === dgraph.ERR_ABORTED) {
                 this.logger.log("Transaction aborted.");
             } else {
@@ -720,7 +731,7 @@ export class DatabaseService {
             this.logger.verbose(`Received ${JSON.stringify(result)}`);
             return result["EloDatum.round"] as Round;
         } catch (e) {
-            this.logger.log(`Could not get round for elo data ${uid}`);
+            this.logger.log(`getRoundFromEloData: Could not get round for elo data ${uid}`);
             if (e === dgraph.ERR_ABORTED) {
                 this.logger.log("Transaction aborted.");
             } else {
@@ -766,7 +777,7 @@ export class DatabaseService {
             this.logger.verbose(`Received ${JSON.stringify(result)}`);
             return result;
         } catch (e) {
-            this.logger.log(`Could not get elo data for round ${roundId}`);
+            this.logger.log(`getRoundMetadataById: Could not get metadata for round ${roundId}`);
             if (e === dgraph.ERR_ABORTED) {
                 this.logger.log("Transaction aborted.");
             } else {

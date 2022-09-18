@@ -6,6 +6,7 @@ import type {
     ManualSkillGroupChange,
     MatchSummary,
     NewPlayer,
+    NewPlayerBySalary,
     SalaryPayloadItem,
 } from "../elo-connector";
 import {
@@ -16,6 +17,7 @@ import {
 import {
     newElosForRankouts,
     salaryLookup,
+    salaryToElo,
     skillGroupDownThresholds,
     skillGroupSoftDownThresholds,
     skillGroupUpThresholds,
@@ -191,11 +193,12 @@ export class EloService {
     getEloBySalaryAndSkillGroup(salary: number, skillGroup: SkillGroups): number {
         const eloToSalary = salaryLookup[skillGroup];
 
-        if (eloToSalary[salary]) {
-            return eloToSalary[salary][1];
+        const newElo = eloToSalary.filter(p => p[1] === salary);
+        if (newElo) {
+            return newElo[0][0];
         }
         this.logger.verbose(`WARNING: Salary ${salary} does not exist in skill group ${skillGroup}. Setting player to max salary for their skill group.`);
-        return eloToSalary[0][1];
+        return eloToSalary[0][0];
 
     }
 
@@ -342,6 +345,20 @@ export class EloService {
             // Finally, add an ED for the newest elo value we have.
             await this.dbService.setEloByPlayerId(p.id, p.elo);
         }
+    }
+
+    async addPlayerBySalary(player: NewPlayerBySalary): Promise<void> {
+        this.logger.verbose(`Adding new player by salary playerId=${player.id} salary=${player.salary}`);
+
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+        const eloPlayer = await this.dbService.getPlayerById(player.id);
+        if (eloPlayer) return;
+
+        const elo = salaryToElo[player.salary as keyof typeof salaryToElo];
+        await this.dbService.createNewPlayer(player.id, player.name, player.salary, player.skillGroup, elo);
+        await this.dbService.setEloByPlayerId(player.id, elo);
+
+        this.logger.verbose(`Added new player by salary playerId=${player.id} salary=${player.salary} elo=${elo}`);
     }
 
     async changeSkillGroup(input: ManualSkillGroupChange): Promise<void> {
