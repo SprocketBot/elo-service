@@ -825,4 +825,90 @@ export class DatabaseService {
         return Array.from(connectedSet).sort((r1, r2) => r1 - r2);
     }
 
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    async getAllPlayers(): Promise<any> {
+        this.logger.verbose(`Getting all players`);
+
+        try {
+            const queryString = `{
+                data(func: has(Player.id)) {
+                    uid
+                    Player.name
+                    Player.id
+                    Player.skillGroup
+                    Player.elo
+                    Player.elodata {
+                      uid
+                      EloDatum.timestamp
+                      EloDatum.elo
+                      EloDatum.invalidated
+                    }
+                  }
+            }`;
+            const req = new dgraph.Request();
+            req.setQuery(queryString);
+            req.setCommitNow(true);
+            // eslint-disable-next-line @typescript-eslint/no-unsafe-return
+            return (await this.client.newTxn().doRequest(req)).getJson().data;
+        } catch (e) {
+            this.logger.error(`Failed getting all players`);
+            this.logger.error(e);
+            if (e === dgraph.ERR_ABORTED) {
+                this.logger.log("Transaction aborted.");
+            } else {
+                throw e;
+            }
+        }
+
+        throw new Error("End of Function Unexpected");
+    }
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    async getAllRounds(): Promise<any> {
+        this.logger.verbose(`Getting all rounds`);
+
+        try {
+            const queryString = `{
+                data(func: has(Round.id)) {
+                    uid
+                    Round.id
+                    Round.orangeWon
+                    Round.gameMode
+                    Round.isScrim
+                    Round.timestamp
+                    Round.orange {
+                      uid
+                            Player.id
+                    }
+                    Round.scoreOrange
+                    Round.blue {
+                      uid
+                      Player.id
+                        }    
+                    Round.scoreBlue
+                    Round.elodata {
+                      uid
+                      EloDatum.timestamp
+                      EloDatum.elo
+                      EloDatum.invalidated
+                    }
+                  }
+            }`;
+            const req = new dgraph.Request();
+            req.setQuery(queryString);
+            req.setCommitNow(true);
+            // eslint-disable-next-line @typescript-eslint/no-unsafe-return
+            return (await this.client.newTxn().doRequest(req)).getJson().data;
+        } catch (e) {
+            this.logger.error(`Failed getting all rounds`);
+            this.logger.error(e);
+            if (e === dgraph.ERR_ABORTED) {
+                this.logger.log("Transaction aborted.");
+            } else {
+                throw e;
+            }
+        }
+
+        throw new Error("End of Function Unexpected");
+    }
 }
