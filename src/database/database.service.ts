@@ -921,12 +921,6 @@ export class DatabaseService {
                     Round.timestamp
                     Round.scoreOrange
                     Round.scoreBlue
-                    Round.elodata {
-                      uid
-                      EloDatum.timestamp
-                      EloDatum.elo
-                      EloDatum.invalidated
-                    }
                   }
             }`;
             const req = new dgraph.Request();
