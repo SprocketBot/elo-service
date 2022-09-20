@@ -223,6 +223,7 @@ export class DatabaseService {
         } catch (e) {
             this.logger.verbose("Creating player unsuccessful.");
             this.logger.verbose(`Attempted to create player ${id}`);
+            this.logger.error(e);
             if (e === dgraph.ERR_ABORTED) {
                 this.logger.log("Transaction aborted.");
             } else {
