@@ -825,4 +825,177 @@ export class DatabaseService {
         return Array.from(connectedSet).sort((r1, r2) => r1 - r2);
     }
 
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    async getAllPlayers(): Promise<any> {
+        this.logger.verbose(`Getting all players`);
+
+        try {
+            const queryString = `{
+                data(func: has(Player.id)) {
+                    uid
+                    Player.name
+                    Player.id
+                    Player.skillGroup
+                    Player.elo
+                  }
+            }`;
+            const req = new dgraph.Request();
+            req.setQuery(queryString);
+            req.setCommitNow(true);
+            // eslint-disable-next-line @typescript-eslint/no-unsafe-return
+            return (await this.client.newTxn().doRequest(req)).getJson().data;
+        } catch (e) {
+            this.logger.error(`Failed getting all players`);
+            this.logger.error(e);
+            if (e === dgraph.ERR_ABORTED) {
+                this.logger.log("Transaction aborted.");
+            } else {
+                throw e;
+            }
+        }
+
+        throw new Error("End of Function Unexpected");
+    }
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    async getAllEloData(): Promise<any> {
+        this.logger.verbose(`Getting all players`);
+
+        try {
+            const queryString = `{
+                data(func: has(EloDatum.player)) {
+                    uid
+                    EloDatum.timestamp
+                    EloDatum.elo
+                    EloDatum.invalidated
+                    EloDatum.player {
+                      uid
+                      Player.id
+                    }
+                  }
+            }`;
+            const req = new dgraph.Request();
+            req.setQuery(queryString);
+            req.setCommitNow(true);
+            // eslint-disable-next-line @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-assignment
+            const data = (await this.client.newTxn().doRequest(req)).getJson().data as Array<{
+                uid: string;
+                "EloDatum.timestamp": string;
+                "EloDatum.elo": number;
+                "EloDatum.invalidated"?: boolean;
+                "EloDatum.player": {uid: string; "Player.id": number;};
+            }>;
+            return data.map(d => ({
+                uid: d.uid,
+                timestamp: d["EloDatum.timestamp"],
+                elo: d["EloDatum.elo"],
+                invalidated: d["EloDatum.invalidated"] ?? false,
+                playerUid: d["EloDatum.player"].uid,
+                playerId: d["EloDatum.player"]["Player.id"],
+            }));
+        } catch (e) {
+            this.logger.error(`Failed getting all players`);
+            this.logger.error(e);
+            if (e === dgraph.ERR_ABORTED) {
+                this.logger.log("Transaction aborted.");
+            } else {
+                throw e;
+            }
+        }
+
+        throw new Error("End of Function Unexpected");
+    }
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    async getAllRounds(): Promise<any> {
+        this.logger.verbose(`Getting all rounds`);
+
+        try {
+            const queryString = `{
+                data(func: has(Round.id)) {
+                    uid
+                    Round.id
+                    Round.orangeWon
+                    Round.gameMode
+                    Round.isScrim
+                    Round.timestamp
+                    Round.scoreOrange
+                    Round.scoreBlue
+                  }
+            }`;
+            const req = new dgraph.Request();
+            req.setQuery(queryString);
+            req.setCommitNow(true);
+            // eslint-disable-next-line @typescript-eslint/no-unsafe-return
+            return (await this.client.newTxn().doRequest(req)).getJson().data;
+        } catch (e) {
+            this.logger.error(`Failed getting all rounds`);
+            this.logger.error(e);
+            if (e === dgraph.ERR_ABORTED) {
+                this.logger.log("Transaction aborted.");
+            } else {
+                throw e;
+            }
+        }
+
+        throw new Error("End of Function Unexpected");
+    }
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    async getRoundElo(): Promise<any> {
+        this.logger.verbose(`Getting all round elo`);
+
+        try {
+            const queryString = `{
+                data(func: has(Round.id)) {
+                    uid
+                    Round.id
+                    Round.elodata {
+                      uid
+                      EloDatum.timestamp
+                      EloDatum.elo
+                      EloDatum.invalidated
+                      EloDatum.player {
+                        uid
+                        Player.id
+                      }
+                  }
+            }`;
+            const req = new dgraph.Request();
+            req.setQuery(queryString);
+            req.setCommitNow(true);
+            // eslint-disable-next-line @typescript-eslint/no-unsafe-return
+            const data = (await this.client.newTxn().doRequest(req)).getJson().data as Array<{
+                uid: string;
+                "Round.id": number;
+                "Round.elodata": Array<{
+                    uid: string;
+                    "EloDatum.timestamp": string;
+                    "EloDatum.elo": number;
+                    "EloDatum.invalidated"?: boolean;
+                    "EloDatum.player": {uid: string; "Player.id": number;};
+                }>;
+            }>;
+            return data.flatMap(d => d["Round.elodata"].flatMap(elo => ({
+                roundUid: d.uid,
+                roundId: d["Round.id"],
+                eloUid: elo.uid,
+                timestamp: elo["EloDatum.timestamp"],
+                elo: elo["EloDatum.elo"],
+                invalidated: elo["EloDatum.invalidated"] ?? false,
+                playerUid: elo["EloDatum.player"].uid,
+                playerId: elo["EloDatum.player"]["Player.id"],
+            })));
+        } catch (e) {
+            this.logger.error(`Failed getting all round elo`);
+            this.logger.error(e);
+            if (e === dgraph.ERR_ABORTED) {
+                this.logger.log("Transaction aborted.");
+            } else {
+                throw e;
+            }
+        }
+
+        throw new Error("End of Function Unexpected");
+    }
 }
