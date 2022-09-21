@@ -105,4 +105,11 @@ export class DatabaseController {
         await txn.commit();
         return result;
     }
+
+    @Get("createNewPlayer")
+    async createNewPlayer(): Promise<void> {
+        const txn = this.crud.getTransaction();
+        console.log(txn);
+        await this.newDatabaseService.createNewPlayer(txn, 500, "The Shuckster", 14.0, 3, 1500);
+    }
 }
