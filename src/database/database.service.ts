@@ -961,6 +961,7 @@ export class DatabaseService {
                         Player.id
                       }
                   }
+                }
             }`;
             const req = new dgraph.Request();
             req.setQuery(queryString);
