@@ -1,7 +1,7 @@
-import type {MatchSummary, SeriesStatsPayload} from "./elo.types";
+import type {CalculateEloForMatchInput, MatchSummary} from "../elo-connector/schemas";
 import {
     GameMode, TeamColor,
-} from "./elo.types";
+} from "../elo-connector/schemas";
 
 const match1: MatchSummary = {
     id: 1,
@@ -108,7 +108,7 @@ const match3: MatchSummary = {
     ],
 };
 
-export const TestPayload1: SeriesStatsPayload = {
+export const TestPayload1: CalculateEloForMatchInput = {
     id: 1,
     numGames: 3,
     isScrim: true,
