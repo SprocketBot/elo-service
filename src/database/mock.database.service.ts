@@ -1,7 +1,8 @@
 import {Injectable, Logger} from "@nestjs/common";
+import type {ManualSkillGroupChange} from "src/elo-connector";
 
 import type {
-    Player, SalaryPayloadItem,
+    Player, SalaryPayloadItem, SkillGroups,
 } from "../elo/elo.types";
 
 @Injectable()
@@ -46,5 +47,19 @@ export class MockDatabaseService {
 
     async saveSeriesWithRounds(): Promise<string> {
         return "0";
+    }
+
+    async setSalaryAndModifySkillGroup(): Promise<void> {
+
+    }
+
+    async setSalaryAndSkillGroup(id: number, salary: number, skillGroup: SkillGroups): Promise<void> {
+        console.log(`Setting salary and skillGroup. id: ${id}, salary: ${salary}, skillGroup: ${skillGroup}`);
+    }
+
+    async startNewEloChainByID(id: number, elo: number): Promise<string> {
+        const retStr = `Starting new elo chain by ID: ${id}, with elo ${elo}`;
+        console.log(retStr);
+        return retStr;
     }
 }
