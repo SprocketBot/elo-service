@@ -1,5 +1,6 @@
 import {Module} from "@nestjs/common";
 
+import {CrudService} from "./crud/crud.service";
 import {DatabaseController} from "./database.controller";
 import {DatabaseService} from "./database.service";
 // PlayerElo repository shouldn't be here
@@ -7,6 +8,7 @@ import {DatabaseService} from "./database.service";
 @Module({
     providers: [
         DatabaseService,
+        CrudService,
     ],
     exports: [
         DatabaseService,

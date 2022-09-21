@@ -1,7 +1,7 @@
 import type {TestingModule} from "@nestjs/testing";
 import {Test} from "@nestjs/testing";
 
-import {DatabaseService} from "../database/database.service";
+import {OldDatabaseService} from "../database/database.service";
 import {MockDatabaseService} from "../database/mock.database.service";
 import type {ManualSkillGroupChange} from "../elo-connector";
 import {EloService} from "./elo.service";
@@ -16,7 +16,7 @@ describe("EloService", () => {
             providers: [
                 EloService,
                 {
-                    provide: DatabaseService,
+                    provide: OldDatabaseService,
                     useClass: MockDatabaseService,
                 },
             ],
