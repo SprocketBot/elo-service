@@ -18,6 +18,7 @@ export class DatabaseController {
     async players(): Promise<unknown> {
         const txn = this.crud.getTransaction();
         const result = await this.newDatabaseService.getAllPlayers(txn);
+	console.log(result);
         await txn.commit();
         return result;
     }
@@ -122,6 +123,9 @@ export class DatabaseController {
     async createNewPlayer(): Promise<void> {
         const txn = this.crud.getTransaction();
         console.log(txn);
-        await this.newDatabaseService.createNewPlayer(txn, 500, "The Shuckster", 14.0, 3, 1500);
+        const result = await this.newDatabaseService.createNewPlayer(txn, 500, "The Shuckster", 14.0, 3, 1500);
+	const result1 = await this.newDatabaseService.createNewPlayer(txn, 501, "DaNigel", 13.5, 3, 1350);
+	await txn.commit();
+	console.log(result);
     }
 }
