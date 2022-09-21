@@ -18,7 +18,6 @@ import {
     GameMode,
     TeamColor,
 } from "../elo-connector";
-import {PlayerEloRepository} from "./repositories/playerElo.repository";
 
 @Injectable()
 export class DatabaseService {
@@ -28,7 +27,7 @@ export class DatabaseService {
 
     private client: DgraphClient;
 
-    constructor(readonly playerEloRepository: PlayerEloRepository, readonly config: ConfigService) {
+    constructor(readonly config: ConfigService) {
         this.logger.debug(config.get<string>("DGRAPH_DATABASE_URL"));
         if (config.get<boolean>("DGRAPH_CLOUD")) {
             this.clientStub = dgraph.clientStubFromCloudEndpoint(
