@@ -536,10 +536,6 @@ export class OldDatabaseService {
                     EloDatum.timestamp
                     EloDatum.elo
                     EloDatum.invalidated
-                    EloDatum.previous {
-                        uid 
-                        EloDatum.elo
-                    }
                     EloDatum.player {
                       uid
                       Player.id
@@ -1416,6 +1412,10 @@ export class DatabaseService {
                     EloDatum.timestamp
                     EloDatum.elo
                     EloDatum.invalidated
+                    EloDatum.previous {
+                        uid 
+                        EloDatum.elo
+                    }
                     EloDatum.player {
                       uid
                       Player.id
