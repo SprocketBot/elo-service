@@ -1622,6 +1622,7 @@ export class NewDatabaseService {
                 return newPlayer;
             } else {
                 this.logger.warn(`Warning: Player ${id} already exists in EloDB`);
+                await this.setSalaryAndSkillGroup(txn, id, salary, skillGroup);
                 return existsPlayer;
             }
 
