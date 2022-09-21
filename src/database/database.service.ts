@@ -1610,13 +1610,21 @@ export class NewDatabaseService {
                 "Player.salary": salary,
             };
 
-            // Send it to the DB
-            const mu = new dgraph.Mutation();
-            mu.setSetJson(player);
-            const result = await this.crud.mutation(txn, mu);
-            const newPlayer: string = result.getUidsMap().arr_[0][1];
+            const existsPlayer = await this.getPlayerById(txn, id);
 
-            return newPlayer;
+            if (!existsPlayer) {
+                // Send it to the DB
+                const mu = new dgraph.Mutation();
+                mu.setSetJson(player);
+                const result = await this.crud.mutation(txn, mu);
+                const newPlayer: string = result.getUidsMap().arr_[0][1];
+
+                return newPlayer;
+            } else {
+                this.logger.warn(`Warning: Player ${id} already exists in EloDB`);
+                return existsPlayer;
+            }
+
         } catch (e) {
             this.logger.error(e);
             this.logger.verbose("CreateNewPlayer unsuccessful");

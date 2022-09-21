@@ -106,7 +106,7 @@ export class DatabaseController {
     async setSalaryAndSkillGroup(): Promise<void> {
         const txn = this.crud.getTransaction();
         console.log(txn);
-        await this.newDatabaseService.setSalaryAndSkillGroup(txn, 500, 12.5, SkillGroups.CHAMPION);
+        await this.newDatabaseService.setSalaryAndSkillGroup(txn, 500, 14.0, SkillGroups.CHAMPION);
         await txn.commit();
     }
 
