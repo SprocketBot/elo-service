@@ -2,6 +2,7 @@ import {Process, Processor} from "@nestjs/bull";
 import {Logger} from "@nestjs/common";
 import {Job} from "bull";
 
+import {CrudService} from "../database/crud/crud.service";
 import type {EloOutput} from "../elo-connector";
 import {
     EloBullQueue, EloEndpoint, EloSchemas,
@@ -12,7 +13,10 @@ import {EloService} from "./elo.service";
 export class EloConsumer {
     private readonly logger = new Logger(EloConsumer.name);
 
-    constructor(private readonly eloService: EloService) {}
+    constructor(
+        private readonly eloService: EloService,
+        private readonly crudService: CrudService,
+    ) {}
 
     @Process(EloEndpoint.CalculateSalaries)
     async runSalaries(job: Job): Promise<EloOutput<EloEndpoint.CalculateSalaries>> {
@@ -27,7 +31,10 @@ export class EloConsumer {
         const input = EloSchemas[EloEndpoint.CalculateEloForMatch].input.parse(job.data);
         this.logger.verbose(`Processing series with data: ${JSON.stringify(input)}`);
 
-        await this.eloService.processSeries(input);
+        const txn = this.crudService.getTransaction();
+        await this.eloService.processSeries(input, txn);
+        await txn.commit();
+        
         this.logger.verbose("Series processed successfully");
 
         return {};

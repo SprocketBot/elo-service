@@ -26,7 +26,7 @@ import {CrudService} from "./crud/crud.service";
 
 @Injectable()
 export class OldDatabaseService {
-    private readonly logger = new Logger(DatabaseService.name);
+    private readonly logger = new Logger(OldDatabaseService.name);
 
     private clientStub: DgraphClientStub;
 
@@ -1009,6 +1009,7 @@ export class DatabaseService {
             this.logger.verbose(`Getting elo for player ${id}: ${result.getJson().find_player[0]["Player.elo"]}.`);
             return result.getJson().find_player[0]["Player.elo"] as number;
         } catch (e) {
+            this.logger.error(e);
             this.logger.warn("getEloByPlayerId unsuccessful");
             if (e === dgraph.ERR_ABORTED) {
                 throw new Error("Unexpected Transaction Aborted! (Transaction should not have committed here)");
@@ -1620,11 +1621,11 @@ export class DatabaseService {
                 const newPlayer: string = result.getUidsMap().arr_[0][1];
 
                 return newPlayer;
-            } else {
-                this.logger.warn(`Warning: Player ${id} already exists in EloDB`);
-                await this.setSalaryAndSkillGroup(txn, id, salary, skillGroup);
-                return existsPlayer;
             }
+
+            this.logger.warn(`Warning: Player ${id} already exists in EloDB`);
+            await this.setSalaryAndSkillGroup(txn, id, salary, skillGroup);
+            return existsPlayer;
 
         } catch (e) {
             this.logger.error(e);

@@ -1,8 +1,9 @@
 import {
     Injectable, Logger,
 } from "@nestjs/common";
-import { CrudService } from "../database/crud/crud.service";
+import type {Txn} from "dgraph-js";
 
+import {CrudService} from "../database/crud/crud.service";
 import {DatabaseService} from "../database/database.service";
 import type {
     CalculateEloForMatchInput,
@@ -62,11 +63,18 @@ export class EloService {
         return tempElo;
     }
 
-    async calcNewElosForRound(gs: MatchSummary, gameMode: GameMode, isScrim: boolean): Promise<number[]> {
-        const txn = this.crud.getTransaction();
-        const orangeElos = await Promise.all(gs.orange.map(async p => this.dbService.getEloByPlayerId(txn, p.id)));
-        const blueElos = await Promise.all(gs.blue.map(async p => this.dbService.getEloByPlayerId(txn, p.id)));
-        await txn.commit();
+    async calcNewElosForRound(gs: MatchSummary, gameMode: GameMode, isScrim: boolean, txn: Txn): Promise<number[]> {
+        const orangeElos: number[] = [];
+        const blueElos: number[] = [];
+
+        for (const player of gs.orange) {
+            orangeElos.push(await this.dbService.getEloByPlayerId(txn, player.id));
+        }
+
+        for (const player of gs.blue) {
+            blueElos.push(await this.dbService.getEloByPlayerId(txn, player.id));
+        }
+        
         const avgOrangeElo = orangeElos.reduce((a, b) => a + b, 0) / orangeElos.length || 0;
         const avgBlueElo = blueElos.reduce((a, b) => a + b, 0) / blueElos.length || 0;
         const orangeMVPRs = gs.orange.map(p => p.mvpr);
@@ -114,42 +122,42 @@ export class EloService {
         return newElos;
     }
 
-    async processRound(gs: MatchSummary, gameMode: GameMode, isScrim: boolean): Promise<string> {
+    async processRound(gs: MatchSummary, gameMode: GameMode, isScrim: boolean, txn: Txn): Promise<string> {
         const allPlayers = [...gs.orange.map(p => p.id), ...gs.blue.map(p => p.id)];
-        const newElos = await this.calcNewElosForRound(gs, gameMode, isScrim);
+        const newElos = await this.calcNewElosForRound(gs, gameMode, isScrim, txn);
 
         // And save them to the database
         const edUIDs: string[] = [];
         for (let i = 0;i < allPlayers.length;i++) {
             this.logger.verbose(`Setting elo for match ${gs.id}, player ${allPlayers[i]}, with elo ${newElos[i]}`);
-            const txni = this.crud.getTransaction();
-            const edUID = await this.dbService.setEloByPlayerId(txni, allPlayers[i], newElos[i]);
-            await txni.commit();
+            
+            const edUID = await this.dbService.setEloByPlayerId(txn, allPlayers[i], newElos[i]);
             edUIDs.push(edUID);
         }
 
         // Save the round to the database
-        const txn = this.crud.getTransaction();
         const uidResult = await this.dbService.saveRoundWithEloDatum(txn, gs, edUIDs, gameMode, isScrim);
-        await txn.commit();
+        
         this.logger.verbose(`UID Result from round within processSeries: ${uidResult}`);
+
         return uidResult;
     }
 
-    async processSeries(payload: CalculateEloForMatchInput): Promise<string> {
+    async processSeries(payload: CalculateEloForMatchInput, txn: Txn): Promise<string> {
         this.logger.verbose(`Processing series stats and elo for series payload: ${JSON.stringify(payload)}`);
+        
         const roundUIDs: string[] = [];
-        let i = 0;
-        for (i = 0;i < payload.numGames;i++) {
-            const uid = await this.processRound(payload.gameStats[i], payload.gameMode, payload.isScrim);
+        
+        for (const round of payload.gameStats) {
+            const uid = await this.processRound(round, payload.gameMode, payload.isScrim, txn);
+            
             this.logger.verbose(`Adding uid ${uid} to rounds list`);
+            
             roundUIDs.push(uid);
         }
 
         // Save the whole series to the database
-        const txn = this.crud.getTransaction();
         const result = await this.dbService.saveSeriesWithRounds(txn, payload, roundUIDs);
-        await txn.commit();
         return result;
     }
 
@@ -338,7 +346,7 @@ export class EloService {
 
             // Next, call calcNewElosForRound to, well, get the new elos for
             // this round for each player
-            const newElos = await this.calcNewElosForRound(gs, roundMetadata.gameMode, roundMetadata.isScrim);
+            const newElos = await this.calcNewElosForRound(gs, roundMetadata.gameMode, roundMetadata.isScrim, txn);
             const allPlayers = [...gs.orange.map(p => p.id), ...gs.blue.map(p => p.id)];
 
             const edUids: string[] = [];
@@ -371,7 +379,7 @@ export class EloService {
 
             // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
             const txn = this.crud.getTransaction();
-            const currentPlayer = await this.dbService.getPlayerById(txn, p.id);
+            const currentPlayer = await this.dbService.getPlayerById(txn, p.id) as {"Player.id": number;} | undefined;
 
             if (!currentPlayer?.["Player.id"]) {
                 // If they don't exist, create them first
@@ -389,7 +397,7 @@ export class EloService {
 
         // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
         const txn = this.crud.getTransaction();
-        const eloPlayer = await this.dbService.getPlayerById(txn, player.id);
+        const eloPlayer = await this.dbService.getPlayerById(txn, player.id) as {"Player.id": number;} | undefined;
         if (eloPlayer) return;
 
         const elo = salaryToElo[player.salary as keyof typeof salaryToElo];
