@@ -16,22 +16,34 @@ export class DatabaseController {
 
     @Get("players")
     async players(): Promise<unknown> {
-        return this.databaseService.getAllPlayers();
+        const txn = this.crud.getTransaction();
+        const result = await this.newDatabaseService.getAllPlayers(txn);
+        await txn.commit();
+        return result;
     }
 
     @Get("elo")
     async elo(): Promise<unknown> {
-        return this.databaseService.getAllEloData();
+        const txn = this.crud.getTransaction();
+        const result = await this.newDatabaseService.getAllEloData(txn);
+        await txn.commit();
+        return result;
     }
 
     @Get("rounds")
     async rounds(): Promise<unknown> {
-        return this.databaseService.getAllRounds();
+        const txn = this.crud.getTransaction();
+        const result = await this.newDatabaseService.getAllRounds(txn);
+        await txn.commit();
+        return result;
     }
 
     @Get("roundelo")
     async roundelo(): Promise<unknown> {
-        return this.databaseService.getRoundElo();
+        const txn = this.crud.getTransaction();
+        const result = await this.newDatabaseService.getRoundElo(txn);
+        await txn.commit();
+        return result;
     }
 
     @Get("FUCK")
