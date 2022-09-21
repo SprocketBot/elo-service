@@ -1,4 +1,6 @@
-import {Injectable, Logger} from "@nestjs/common";
+import {
+    Injectable, Logger,
+} from "@nestjs/common";
 
 import {DatabaseService} from "../database/database.service";
 import type {
@@ -65,6 +67,18 @@ export class EloService {
         const blueMVPRs = gs.blue.map(p => p.mvpr);
         const allMVPRs = [...orangeMVPRs, ...blueMVPRs];
 
+        const sumOrange = orangeMVPRs.reduce((a, b) => a + b, 0);
+        const sumBlue = blueMVPRs.reduce((a, b) => a + b, 0);
+
+        const sumMVPRs: number[] = [];
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars
+        for (const _ of orangeMVPRs) {
+            sumMVPRs.push(sumOrange);
+        }
+        for (let i = orangeMVPRs.length;i < (orangeMVPRs.length + blueMVPRs.length);i++) {
+            sumMVPRs.push(sumBlue);
+        }
+
         const winProbs = [this.probabilityOfWin(avgOrangeElo, avgBlueElo),
             this.probabilityOfWin(avgBlueElo, avgOrangeElo)]; // would be cool to broadcast this to the same length
         const allElos = [...orangeElos, ...blueElos];
@@ -79,7 +93,7 @@ export class EloService {
                 oldElo: allElos[i],
                 goalDiff: (i < numPlayers) ? gd : -gd,
                 numPlayers: numPlayers,
-                mvpr: allMVPRs[i],
+                mvpr: allMVPRs[i] / sumMVPRs[i],
                 winProb: (i < numPlayers) ? winProbs[0] : winProbs[1],
                 isWin: (i < numPlayers) ? gs.orangeWon : !gs.orangeWon,
                 isScrim: isScrim,
@@ -129,7 +143,7 @@ export class EloService {
     async processSalaries(alsoDoRankouts: boolean): Promise<SalaryPayloadItem[][]> {
         // Called into from elo resolver
         const skillgroups = new Array(NUM_SKILL_GROUPS).fill(null)
-            .map((_, i) => i);
+            .map((_, i) => i + 1);
 
         this.logger.verbose(`Running salaries for skill groups ${skillgroups}. DoRankouts is ${alsoDoRankouts}`);
 
@@ -181,9 +195,13 @@ export class EloService {
         this.logger.verbose(`Looking up salary in skillGroup ${skillGroup} with ${elo}.`);
         const eloMins = salaryLookup[skillGroup];
 
-        for (const [min, salary] of eloMins.values()) {
-            if (elo >= min) {
-                return salary;
+        if (eloMins) {
+            for (const e of eloMins) {
+                const min = e[0];
+                const salary = e[1];
+                if (elo >= min) {
+                    return salary;
+                }
             }
         }
 

@@ -47,4 +47,8 @@ export class MockDatabaseService {
     async saveSeriesWithRounds(): Promise<string> {
         return "0";
     }
+
+    async setSalaryAndModifySkillGroup(): Promise<void> {
+
+    }
 }

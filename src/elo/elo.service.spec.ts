@@ -4,6 +4,7 @@ import {Test} from "@nestjs/testing";
 import {DatabaseService} from "../database/database.service";
 import {MockDatabaseService} from "../database/mock.database.service";
 import {EloService} from "./elo.service";
+import {TestPayload1} from "./elo.test-data";
 
 describe("EloService", () => {
     let service: EloService;
@@ -73,20 +74,34 @@ describe("EloService", () => {
             oldElo: 1200.0,
             goalDiff: 2,
             numPlayers: 3,
-            mvpr: 4.25,
+            mvpr: 0.4,
             winProb: 0.45,
             isWin: true,
             isScrim: false,
         };
 
-        expect(service.newPlayerElo(payload)).toBe(1326.6552700778886);
+        expect(service.newPlayerElo(payload)).toBe(1227.4777535084233);
     });
 
-    // it("Run salaries", () => {
-    //     expect(service.processSalaries(true)).toBeDefined();
-    // });
+    it("Elo Calc Test 2", () => {
+        const payload = {
+            oldElo: 1200.0,
+            goalDiff: 2,
+            numPlayers: 3,
+            mvpr: 0.25,
+            winProb: 0.45,
+            isWin: false,
+            isScrim: true,
+        };
 
-    // it("Process a whole series", async () => {
-    //     expect(await service.processSeries({...TestPayload1} as CalculateEloForMatchInput)).toBe("0");
-    // });
+        expect(service.newPlayerElo(payload)).toBe(1188.5834617880485);
+    });
+
+    it("Run salaries", () => {
+        expect(service.processSalaries(true)).toBeDefined();
+    });
+
+    it("Process a whole series", async () => {
+        expect(await service.processSeries(TestPayload1)).toBe("0");
+    });
 });
