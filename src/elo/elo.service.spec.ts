@@ -1,7 +1,9 @@
+import { ConfigService } from "@nestjs/config";
 import type {TestingModule} from "@nestjs/testing";
 import {Test} from "@nestjs/testing";
+import { CrudService } from "../database/crud/crud.service";
 
-import {OldDatabaseService} from "../database/database.service";
+import {DatabaseService} from "../database/database.service";
 import {MockDatabaseService} from "../database/mock.database.service";
 import type {ManualSkillGroupChange} from "../elo-connector";
 import {EloService} from "./elo.service";
@@ -16,9 +18,11 @@ describe("EloService", () => {
             providers: [
                 EloService,
                 {
-                    provide: OldDatabaseService,
+                    provide: DatabaseService,
                     useClass: MockDatabaseService,
                 },
+                CrudService,
+                ConfigService,
             ],
         }).compile();
 
