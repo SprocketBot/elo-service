@@ -1,7 +1,7 @@
 import {
     Injectable, Logger,
 } from "@nestjs/common";
-import { CrudService } from "src/database/crud/crud.service";
+import { CrudService } from "../database/crud/crud.service";
 
 import {DatabaseService} from "../database/database.service";
 import type {
