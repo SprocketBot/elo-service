@@ -368,7 +368,7 @@ export class EloService {
     }
 
     async changeSkillGroup(input: ManualSkillGroupChange): Promise<void> {
-        const newElo = salaryToElo[input.salary];
+        const newElo = salaryToElo[input.salary] as number;
 
         await this.dbService.setSalaryAndSkillGroup(input.id, input.salary, input.skillGroup);
         await this.dbService.startNewEloChainByID(input.id, newElo);
