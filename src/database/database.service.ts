@@ -25,7 +25,7 @@ import {
 import {CrudService} from "./crud/crud.service";
 
 @Injectable()
-export class DatabaseService {
+export class OldDatabaseService {
     private readonly logger = new Logger(DatabaseService.name);
 
     private clientStub: DgraphClientStub;
@@ -989,7 +989,7 @@ export class DatabaseService {
 }
 
 @Injectable()
-export class NewDatabaseService {
+export class DatabaseService {
     private readonly logger = new Logger(DatabaseService.name);
 
     constructor(private readonly crud: CrudService) { }
