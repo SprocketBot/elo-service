@@ -3,8 +3,10 @@ import {Test} from "@nestjs/testing";
 
 import {DatabaseService} from "../database/database.service";
 import {MockDatabaseService} from "../database/mock.database.service";
+import type {ManualSkillGroupChange} from "../elo-connector";
 import {EloService} from "./elo.service";
 import {TestPayload1} from "./elo.test-data";
+import {SkillGroups} from "./elo.types";
 
 describe("EloService", () => {
     let service: EloService;
@@ -103,5 +105,12 @@ describe("EloService", () => {
 
     it("Process a whole series", async () => {
         expect(await service.processSeries(TestPayload1)).toBe("0");
+    });
+
+    it("Manually change a player's skillGroup", async () => {
+        const input: ManualSkillGroupChange = {
+            id: 1, skillGroup: SkillGroups.PREMIER, salary: 18.0,
+        };
+        await service.changeSkillGroup(input);
     });
 });

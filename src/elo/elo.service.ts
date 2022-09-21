@@ -208,18 +208,6 @@ export class EloService {
         throw new Error(`Unable to find matching salary for elo ${elo} in skill group ${skillGroup}`);
     }
 
-    getEloBySalaryAndSkillGroup(salary: number, skillGroup: SkillGroups): number {
-        const eloToSalary = salaryLookup[skillGroup];
-
-        const newElo = eloToSalary.filter(p => p[1] === salary);
-        if (newElo) {
-            return newElo[0][0];
-        }
-        this.logger.verbose(`WARNING: Salary ${salary} does not exist in skill group ${skillGroup}. Setting player to max salary for their skill group.`);
-        return eloToSalary[0][0];
-
-    }
-
     async checkRankouts(pid: number, sal: number, elo: number, skillGroup: SkillGroups): Promise<Omit<SalaryPayloadItem, "playerId">> {
         if (elo > skillGroupUpThresholds[skillGroup]) {
             // Cannot go up anymore
@@ -380,7 +368,7 @@ export class EloService {
     }
 
     async changeSkillGroup(input: ManualSkillGroupChange): Promise<void> {
-        const newElo = this.getEloBySalaryAndSkillGroup(input.salary, input.skillGroup);
+        const newElo = salaryToElo[input.salary];
 
         await this.dbService.setSalaryAndSkillGroup(input.id, input.salary, input.skillGroup);
         await this.dbService.startNewEloChainByID(input.id, newElo);
