@@ -23,7 +23,6 @@ import {
     TeamColor,
 } from "../elo-connector";
 import {CrudService} from "./crud/crud.service";
-
 @Injectable()
 export class OldDatabaseService {
     private readonly logger = new Logger(OldDatabaseService.name);
@@ -1413,8 +1412,10 @@ export class DatabaseService {
                     EloDatum.elo
                     EloDatum.invalidated
                     EloDatum.previous {
-                        uid 
-                        EloDatum.elo
+                      uid
+                    }
+                    EloDatum.next {
+                      uid
                     }
                     EloDatum.player {
                       uid
@@ -1428,6 +1429,8 @@ export class DatabaseService {
                 "EloDatum.timestamp": string;
                 "EloDatum.elo": number;
                 "EloDatum.invalidated"?: boolean;
+                "EloDatum.previous"?: {uid: string;};
+                "EloDatum.next"?: {uid: string;};
                 "EloDatum.player": {uid: string; "Player.id": number;};
             }>;
             return data.map(d => ({
@@ -1435,6 +1438,8 @@ export class DatabaseService {
                 timestamp: d["EloDatum.timestamp"],
                 elo: d["EloDatum.elo"],
                 invalidated: d["EloDatum.invalidated"] ?? false,
+                previousUid: d["EloDatum.previous"]?.uid,
+                nextUid: d["EloDatum.next"]?.uid,
                 playerUid: d["EloDatum.player"].uid,
                 playerId: d["EloDatum.player"]["Player.id"],
             }));
@@ -1490,6 +1495,14 @@ export class DatabaseService {
                       EloDatum.timestamp
                       EloDatum.elo
                       EloDatum.invalidated
+                      EloDatum.previous {
+                        uid
+                        EloDatum.elo
+                      }
+                      EloDatum.next {
+                        uid
+                        EloDatum.elo
+                      }
                       EloDatum.player {
                         uid
                         Player.id
@@ -1505,16 +1518,23 @@ export class DatabaseService {
                     uid: string;
                     "EloDatum.timestamp": string;
                     "EloDatum.elo": number;
+                    "EloDatum.previous": {uid: string; "EloDatum.elo": number;};
+                    "EloDatum.next": {uid: string; "EloDatum.elo": number;};
                     "EloDatum.invalidated"?: boolean;
                     "EloDatum.player": {uid: string; "Player.id": number;};
                 }>;
             }>;
+            
             return data.flatMap(d => d["Round.elodata"].flatMap(elo => ({
                 roundUid: d.uid,
                 roundId: d["Round.id"],
                 eloUid: elo.uid,
                 timestamp: elo["EloDatum.timestamp"],
                 elo: elo["EloDatum.elo"],
+                previousUid: elo["EloDatum.previous"]?.uid,
+                previousElo: elo["EloDatum.previous"]?.["EloDatum.elo"],
+                nextUid: elo["EloDatum.next"]?.uid,
+                nextElo: elo["EloDatum.next"]?.["EloDatum.elo"],
                 invalidated: elo["EloDatum.invalidated"] ?? false,
                 playerUid: elo["EloDatum.player"].uid,
                 playerId: elo["EloDatum.player"]["Player.id"],
