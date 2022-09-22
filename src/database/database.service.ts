@@ -746,7 +746,7 @@ export class DatabaseService {
                 }
 
                 // Set that item's next field to the new datum
-                player["Player.elodata"][lastDatumIndex]["EloDatum.next"] = eloObject.uid;
+                player["Player.elodata"][lastDatumIndex]["EloDatum.next"] = {"uid": eloObject.uid};
 
                 // And set the new datum's previous field to that item
                 eloObject["EloDatum.previous"] = {"uid": elos[lastDatumIndex].uid};
