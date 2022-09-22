@@ -139,7 +139,7 @@ export class EloService {
         for (let i = 0;i < allPlayers.length;i++) {
             this.logger.verbose(`Setting elo for match ${gs.id}, player ${allPlayers[i]}, with elo ${newElos[i]}`);
 
-            const edUID = await this.dbService.setEloByPlayerId(txn, allPlayers[i], newElos[i]);
+            const edUID = await this.dbService.setEloByPlayerId(txn, allPlayers[i], newElos[i], new Date(gs.playedAt));
             edUIDs.push(edUID);
         }
 
@@ -395,7 +395,7 @@ export class EloService {
             }
 
             // Finally, add an ED for the newest elo value we have.
-            await this.dbService.setEloByPlayerId(txn, p.id, p.elo);
+            await this.dbService.setEloByPlayerId(txn, p.id, p.elo, new Date());
             await txn.commit();
         }
     }
@@ -410,7 +410,7 @@ export class EloService {
 
         const elo = salaryToElo[player.salary as keyof typeof salaryToElo];
         await this.dbService.createNewPlayer(txn, player.id, player.name, player.salary, player.skillGroup, elo);
-        await this.dbService.setEloByPlayerId(txn, player.id, elo);
+        await this.dbService.setEloByPlayerId(txn, player.id, elo, new Date());
         await txn.commit();
 
         this.logger.verbose(`Added new player by salary playerId=${player.id} salary=${player.salary} elo=${elo}`);
