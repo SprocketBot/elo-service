@@ -1644,7 +1644,7 @@ export class DatabaseService {
         }
     }
 
-    async setEloByPlayerId(txn: Txn, id: number, elo: number, timestamp: Date): Promise<string> {
+    async setEloByPlayerId(txn: Txn, id: number, elo: number, timestamp?: Date): Promise<string> {
         this.logger.verbose(`Saving elo ${elo} for player ${id}`);
 
         try {
@@ -1660,7 +1660,7 @@ export class DatabaseService {
             // Create the new elo datum
             const ed = {
                 "uid": "_:ed1",
-                "EloDatum.timestamp": timestamp,
+                "EloDatum.timestamp": timestamp ?? new Date(),
                 "EloDatum.elo": elo,
                 "EloDatum.player": {"uid": puid},
             };
