@@ -1,8 +1,9 @@
-import { ConfigService } from "@nestjs/config";
+import {ConfigService} from "@nestjs/config";
 import type {TestingModule} from "@nestjs/testing";
 import {Test} from "@nestjs/testing";
-import { CrudService } from "../database/crud/crud.service";
+import type {Txn} from "dgraph-js";
 
+import {CrudService} from "../database/crud/crud.service";
 import {DatabaseService} from "../database/database.service";
 import {MockDatabaseService} from "../database/mock.database.service";
 import type {ManualSkillGroupChange} from "../elo-connector";
@@ -108,9 +109,44 @@ describe("EloService", () => {
         expect(service.processSalaries(true)).toBeDefined();
     });
 
-    // it("Process a whole series", async () => {
-    //     expect(await service.processSeries(TestPayload1)).toBe("0");
+    // describe("calcNewElosForRound", async () => {
+    //     const calcNewElos = jest.spyOn(service, "calcNewElosForRound");
+    //     await service.processSeries();
     // });
+
+    describe("processSeries", () => {
+        it("Should be able to process a whole series without errors", async () => {
+            expect(await service.processSeries(TestPayload1, undefined as unknown as Txn)).toBe("0");
+        });
+        it("Should get correct values for each round in a scrim", async () => {
+            const calcNewElosForRound = jest.spyOn(service, "calcNewElosForRound");
+
+            await service.processSeries(TestPayload1, undefined as unknown as Txn);
+
+            // Game 1 Results
+            expect(calcNewElosForRound).toHaveNthReturnedWith(0, [
+                0, // Orange 1 (Nigel)
+                0, // Orange 2 (Shuckle)
+                0, // Blue 1 (HyperCoder)
+                0, // Blue 2 (CodeRedJack)
+            ]);
+            // Game 2 Results
+            expect(calcNewElosForRound).toHaveNthReturnedWith(0, [
+                0, // Orange 1 (Nigel)
+                0, // Orange 2 (Shuckle)
+                0, // Blue 1 (HyperCoder)
+                0, // Blue 2 (CodeRedJack)
+            ]);
+            // Game 3 Results
+            expect(calcNewElosForRound).toHaveNthReturnedWith(0, [
+                0, // Orange 1 (Nigel)
+                0, // Orange 2 (Shuckle)
+                0, // Blue 1 (HyperCoder)
+                0, // Blue 2 (CodeRedJack)
+            ]);
+            calcNewElosForRound.mockRestore();
+        });
+    });
 
     it("Manually change a player's skillGroup", async () => {
         const input: ManualSkillGroupChange = {
