@@ -109,42 +109,24 @@ describe("EloService", () => {
         expect(service.processSalaries(true)).toBeDefined();
     });
 
-    // describe("calcNewElosForRound", async () => {
-    //     const calcNewElos = jest.spyOn(service, "calcNewElosForRound");
-    //     await service.processSeries();
-    // });
+    it("Process a whole series", async () => {
+        expect(await service.calcNewElosForRound(TestPayload1.gameStats[0], TestPayload1.gameMode, true, undefined as unknown as Txn)).toStrictEqual([
+            1506.5316455696202,
+            1505.4683544303798,
+            1494.75,
+            1493.25,
+
+        ]);
+    });
 
     describe("processSeries", () => {
         it("Should be able to process a whole series without errors", async () => {
-            expect(await service.processSeries(TestPayload1, undefined as unknown as Txn)).toBe("0");
+            expect(await service.processSeries(TestPayload1)).toBe("0");
         });
         it("Should get correct values for each round in a scrim", async () => {
             const calcNewElosForRound = jest.spyOn(service, "calcNewElosForRound");
 
-            await service.processSeries(TestPayload1, undefined as unknown as Txn);
-
-            // Game 1 Results
-            expect(calcNewElosForRound).toHaveNthReturnedWith(0, [
-                0, // Orange 1 (Nigel)
-                0, // Orange 2 (Shuckle)
-                0, // Blue 1 (HyperCoder)
-                0, // Blue 2 (CodeRedJack)
-            ]);
-            // Game 2 Results
-            expect(calcNewElosForRound).toHaveNthReturnedWith(0, [
-                0, // Orange 1 (Nigel)
-                0, // Orange 2 (Shuckle)
-                0, // Blue 1 (HyperCoder)
-                0, // Blue 2 (CodeRedJack)
-            ]);
-            // Game 3 Results
-            expect(calcNewElosForRound).toHaveNthReturnedWith(0, [
-                0, // Orange 1 (Nigel)
-                0, // Orange 2 (Shuckle)
-                0, // Blue 1 (HyperCoder)
-                0, // Blue 2 (CodeRedJack)
-            ]);
-            calcNewElosForRound.mockRestore();
+            await service.processSeries(TestPayload1);
         });
     });
 

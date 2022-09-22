@@ -31,9 +31,7 @@ export class EloConsumer {
         const input = EloSchemas[EloEndpoint.CalculateEloForMatch].input.parse(job.data);
         this.logger.verbose(`Processing series with data: ${JSON.stringify(input)}`);
 
-        const txn = this.crudService.getTransaction();
-        await this.eloService.processSeries(input, txn);
-        await txn.commit();
+        await this.eloService.processSeries(input);
         
         this.logger.verbose("Series processed successfully");
 

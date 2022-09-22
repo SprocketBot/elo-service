@@ -119,7 +119,7 @@ export class EloService {
         const newElos = inputs.map(i => this.newPlayerElo(i));
         this.logger.verbose(`New elos for round: ${JSON.stringify(newElos)}`);
 
-        console.log({newElos});
+        // console.log({newElos});
 
         return newElos;
     }
@@ -145,21 +145,24 @@ export class EloService {
         return uidResult;
     }
 
-    async processSeries(payload: CalculateEloForMatchInput, txn: Txn): Promise<string> {
+    async processSeries(payload: CalculateEloForMatchInput): Promise<string> {
         this.logger.verbose(`Processing series stats and elo for series payload: ${JSON.stringify(payload)}`);
 
         const roundUIDs: string[] = [];
 
         for (const round of payload.gameStats) {
+            const txn = this.crud.getTransaction();
             const uid = await this.processRound(round, payload.gameMode, payload.isScrim, txn);
-
+            await txn.commit(); 
             this.logger.verbose(`Adding uid ${uid} to rounds list`);
 
             roundUIDs.push(uid);
         }
 
         // Save the whole series to the database
-        const result = await this.dbService.saveSeriesWithRounds(txn, payload, roundUIDs);
+        const txn1 = this.crud.getTransaction();
+        const result = await this.dbService.saveSeriesWithRounds(txn1, payload, roundUIDs);
+        await txn1.commit();
         return result;
     }
 
