@@ -156,21 +156,19 @@ export class EloService {
     async processSeries(payload: CalculateEloForMatchInput): Promise<string> {
         this.logger.verbose(`Processing series stats and elo for series payload: ${JSON.stringify(payload)}`);
 
+        const txn = this.crud.getTransaction();
         const roundUIDs: string[] = [];
 
         for (const round of payload.gameStats) {
-            const txn = this.crud.getTransaction();
             const uid = await this.processRound(round, payload.gameMode, payload.isScrim, txn);
-            await txn.commit(); 
             this.logger.verbose(`Adding uid ${uid} to rounds list`);
 
             roundUIDs.push(uid);
         }
 
         // Save the whole series to the database
-        const txn1 = this.crud.getTransaction();
-        const result = await this.dbService.saveSeriesWithRounds(txn1, payload, roundUIDs);
-        await txn1.commit();
+        const result = await this.dbService.saveSeriesWithRounds(txn, payload, roundUIDs);
+        await txn.commit();
         return result;
     }
 
@@ -348,6 +346,7 @@ export class EloService {
             const roundMetadata = await this.dbService.getRoundMetadataById(txn, rId);
             const gs: MatchSummary = {
                 id: roundMetadata.id,
+                playedAt: roundMetadata.playedAt,
                 orangeWon: roundMetadata.orangeWon,
                 scoreOrange: roundMetadata.scoreOrange,
                 scoreBlue: roundMetadata.scoreBlue,
