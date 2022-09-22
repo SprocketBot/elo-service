@@ -1,8 +1,9 @@
-import { ConfigService } from "@nestjs/config";
+import {ConfigService} from "@nestjs/config";
 import type {TestingModule} from "@nestjs/testing";
 import {Test} from "@nestjs/testing";
-import { CrudService } from "../database/crud/crud.service";
+import type {Txn} from "dgraph-js";
 
+import {CrudService} from "../database/crud/crud.service";
 import {DatabaseService} from "../database/database.service";
 import {MockDatabaseService} from "../database/mock.database.service";
 import type {ManualSkillGroupChange} from "../elo-connector";
@@ -108,9 +109,26 @@ describe("EloService", () => {
         expect(service.processSalaries(true)).toBeDefined();
     });
 
-    // it("Process a whole series", async () => {
-    //     expect(await service.processSeries(TestPayload1)).toBe("0");
-    // });
+    it("Process a whole series", async () => {
+        expect(await service.calcNewElosForRound(TestPayload1.gameStats[0], TestPayload1.gameMode, true, undefined as unknown as Txn)).toStrictEqual([
+            1506.5316455696202,
+            1505.4683544303798,
+            1494.75,
+            1493.25,
+
+        ]);
+    });
+
+    describe("processSeries", () => {
+        it("Should be able to process a whole series without errors", async () => {
+            expect(await service.processSeries(TestPayload1, undefined as unknown as Txn)).toBe("0");
+        });
+        it("Should get correct values for each round in a scrim", async () => {
+            const calcNewElosForRound = jest.spyOn(service, "calcNewElosForRound");
+
+            await service.processSeries(TestPayload1, undefined as unknown as Txn);
+        });
+    });
 
     it("Manually change a player's skillGroup", async () => {
         const input: ManualSkillGroupChange = {

@@ -1296,7 +1296,7 @@ export class DatabaseService {
         }
     }
 
-    async getRoundMetadataById(txn: Txn, roundId: number): Promise<{id: number; orangeWon: boolean; scoreOrange: number; scoreBlue: number; blue: Array<{id: number; name: string; team: TeamColor; mvpr: number;}>; orange: Array<{id: number; name: string; team: TeamColor; mvpr: number;}>; uid: string; gameMode: GameMode; isScrim: boolean;}> {
+    async getRoundMetadataById(txn: Txn, roundId: number): Promise<{id: number; playedAt: string, orangeWon: boolean; scoreOrange: number; scoreBlue: number; blue: Array<{id: number; name: string; team: TeamColor; mvpr: number;}>; orange: Array<{id: number; name: string; team: TeamColor; mvpr: number;}>; uid: string; gameMode: GameMode; isScrim: boolean;}> {
         this.logger.verbose(`Getting Metadata for round ${roundId}`);
 
         try {
@@ -1307,6 +1307,7 @@ export class DatabaseService {
                 Round.orangeWon
                 Round.scoreOrange
                 Round.scoreBlue
+                Round.timestamp
                 Round.blue {
                     PlayerStats.id
                     PlayerStats.player
@@ -1326,8 +1327,9 @@ export class DatabaseService {
             const req = new dgraph.Request();
             req.setQuery(queryString);
             req.setCommitNow(true);
-            const result = (await this.crud.query(txn, queryString)).getJson().find_roundMetadata[0] as RoundMetadata;
+            let result = (await this.crud.query(txn, queryString)).getJson().find_roundMetadata[0] as RoundMetadata;
 
+            result.playedAt = result["Round.timestamp"];
             this.logger.verbose(`Received ${JSON.stringify(result)}`);
             return result;
         } catch (e) {
@@ -1642,7 +1644,7 @@ export class DatabaseService {
         }
     }
 
-    async setEloByPlayerId(txn: Txn, id: number, elo: number): Promise<string> {
+    async setEloByPlayerId(txn: Txn, id: number, elo: number, timestamp?: Date): Promise<string> {
         this.logger.verbose(`Saving elo ${elo} for player ${id}`);
 
         try {
@@ -1658,7 +1660,7 @@ export class DatabaseService {
             // Create the new elo datum
             const ed = {
                 "uid": "_:ed1",
-                "EloDatum.timestamp": new Date(),
+                "EloDatum.timestamp": timestamp ?? new Date(),
                 "EloDatum.elo": elo,
                 "EloDatum.player": {"uid": puid},
             };
