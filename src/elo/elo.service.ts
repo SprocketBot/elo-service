@@ -67,16 +67,24 @@ export class EloService {
     }
 
     async calcNewElosForRound(gs: MatchSummary, gameMode: GameMode, isScrim: boolean, txn: Txn): Promise<number[]> {
-        const orangeData: EloPlayerData[] = await Promise.all(gs.orange.map(async player => ({
-            playerId: player.id,
-            elo: await this.dbService.getEloByPlayerId(txn, player.id),
-            mvpr: player.mvpr,
-        })));
-        const blueData: EloPlayerData[] = await Promise.all(gs.blue.map(async player => ({
-            playerId: player.id,
-            elo: await this.dbService.getEloByPlayerId(txn, player.id),
-            mvpr: player.mvpr,
-        })));
+        let orangeData: EloPlayerData[] = [];
+        let blueData: EloPlayerData[] = [];
+
+        for (const player of gs.orange) {
+            orangeData.push({
+                playerId: player.id,
+                elo: await this.dbService.getEloByPlayerId(txn, player.id),
+                mvpr: player.mvpr,
+            });
+        }
+
+        for (const player of gs.blue) {
+            blueData.push({
+                playerId: player.id,
+                elo: await this.dbService.getEloByPlayerId(txn, player.id),
+                mvpr: player.mvpr,
+            });
+        }
 
         const avgOrangeElo = meanBy(orangeData, o => o.elo);
         const avgBlueElo = meanBy(blueData, o => o.elo);
