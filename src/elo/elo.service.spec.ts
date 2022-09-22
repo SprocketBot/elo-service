@@ -121,12 +121,12 @@ describe("EloService", () => {
 
     describe("processSeries", () => {
         it("Should be able to process a whole series without errors", async () => {
-            expect(await service.processSeries(TestPayload1)).toBe("0");
+            expect(await service.processSeries(TestPayload1, undefined as unknown as Txn)).toBe("0");
         });
         it("Should get correct values for each round in a scrim", async () => {
             const calcNewElosForRound = jest.spyOn(service, "calcNewElosForRound");
 
-            await service.processSeries(TestPayload1);
+            await service.processSeries(TestPayload1, undefined as unknown as Txn);
         });
     });
 
