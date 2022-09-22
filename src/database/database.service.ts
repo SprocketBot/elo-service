@@ -289,7 +289,7 @@ export class DatabaseService {
                 newEDs.push(ed);
             }
 
-            result.elodata = newEDs;
+            result["Round.elodata"] = newEDs;
 
             this.logger.verbose(`Received ${JSON.stringify(result)}`);
             return result as Round;
