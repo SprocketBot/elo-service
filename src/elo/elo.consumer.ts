@@ -24,7 +24,7 @@ export class EloConsumer {
         this.logger.verbose(`Running job from core with inputs: ${JSON.stringify(input)}`);
 
         const txn = this.crudService.getTransaction();
-        const dat = this.eloService.processSalaries(input.doRankouts, txn);
+        const dat = await this.eloService.processSalaries(input.doRankouts, txn);
         await txn.commit();
         return dat;
     }

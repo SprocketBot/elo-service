@@ -180,6 +180,7 @@ export class EloService {
         for (const sg of skillgroups) {
             // Then each player in skill group
             const players = await this.dbService.getPlayersInSkillGroup(txn, sg);
+
             const results: SalaryPayloadItem[] = [];
 
             for (const p of players) {

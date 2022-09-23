@@ -153,8 +153,9 @@ export class DatabaseService {
               }}
             `;
 
-            const queryResult = (await this.crud.query(txn, queryString)).getJson();
-            return queryResult.query;
+            const queryResult = await this.crud.query(txn, queryString);
+            const jsonRes = queryResult.getJson();
+            return jsonRes.query;
         } catch (e) {
             this.logger.error(e);
             this.logger.log(`getPlayersInSkillGroup unsuccessful sg=${sg}`);
@@ -237,7 +238,9 @@ export class DatabaseService {
             const result = (await this.crud.query(txn, queryString)).getJson().find_salaryElo[0];
 
             const twoWeeksAgo: Date = new Date();
+
             twoWeeksAgo.setDate(twoWeeksAgo.getDate() - 14);
+            
             const lastTwoWeeksElo = result["Player.elodata"].filter(e => {
                 const eloDate = new Date(e["EloDatum.timestamp"] as string);
                 return eloDate > twoWeeksAgo;
@@ -357,9 +360,6 @@ export class DatabaseService {
                 Round.isScrim
               }}
             `;
-            const req = new dgraph.Request();
-            req.setQuery(queryString);
-            req.setCommitNow(true);
             const result = (await this.crud.query(txn, queryString)).getJson().find_roundMetadata[0] as RoundMetadata;
 
             result.playedAt = result["Round.timestamp"];
