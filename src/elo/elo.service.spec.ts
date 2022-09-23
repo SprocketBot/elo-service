@@ -106,7 +106,7 @@ describe("EloService", () => {
     });
 
     it("Run salaries", () => {
-        expect(service.processSalaries(true, undefined as unknown as Txn)).toBeDefined();
+        expect(service.processSalaries(true)).toBeDefined();
     });
 
     it("Process a whole series", async () => {
