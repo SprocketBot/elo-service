@@ -182,7 +182,7 @@ export class EloService {
             const players = await this.dbService.getPlayersInSkillGroup(txn, sg);
             await txn.commit();
 
-            return Promise.all(players.map(async p => {
+            const promises = (players.map(async p => {
                 // Compare latest elo with thresholds for new salary (and
                 // rankup/down)
                 // This elo needs to be the *salary* ELO.
@@ -220,6 +220,13 @@ export class EloService {
 
                 return deltaP;
             }));
+
+            let results: SalaryPayloadItem[] = [];
+            for (const p of promises) {
+                results.push(await p);
+            }
+
+            return results;
         }));
         // Return a big fat payload with deltas
         this.logger.verbose(`Returning salary payload: ${JSON.stringify(payload)}`);
