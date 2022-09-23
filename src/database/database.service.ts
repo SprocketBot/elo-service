@@ -3,26 +3,16 @@
 /* eslint @typescript-eslint/no-unsafe-call: 0 */
 /* eslint  @typescript-eslint/no-explicit-any: 0 */
 import {Injectable, Logger} from "@nestjs/common";
-import type {
-    DgraphClient, DgraphClientStub, Txn,
-} from "dgraph-js";
+import type {Txn} from "dgraph-js";
 import dgraph from "dgraph-js";
 
 import type {
-    Player,
-    Round,
-    SkillGroups,
+    Player, Round, SkillGroups,
 } from "../elo/elo.types";
-import type {
-    CalculateEloForMatchInput,
-    MatchSummary,
-    RoundMetadata,
-} from "../elo-connector";
-import {
-    GameMode,
-    TeamColor,
-} from "../elo-connector";
+import type {RoundMetadata} from "../elo-connector";
+import {GameMode, TeamColor} from "../elo-connector";
 import {CrudService} from "./crud/crud.service";
+
 @Injectable()
 export class DatabaseService {
     private readonly logger = new Logger(DatabaseService.name);
@@ -141,6 +131,7 @@ export class DatabaseService {
             const result = await txn.query(query);
             return result.getJson(); // Refactor to extract from the array of results *here* instead of at point of call
         } catch (e) {
+            this.logger.error(e);
             this.logger.log("getEloDatumByUid unsuccessful");
             if (e === dgraph.ERR_ABORTED) {
                 throw new Error("Unexpected Transaction Aborted! (Transaction should not have committed here)");
@@ -165,7 +156,8 @@ export class DatabaseService {
             const queryResult = (await this.crud.query(txn, queryString)).getJson();
             return queryResult.query;
         } catch (e) {
-            this.logger.log("getEloDatumByUid unsuccessful");
+            this.logger.error(e);
+            this.logger.log(`getPlayersInSkillGroup unsuccessful sg=${sg}`);
             if (e === dgraph.ERR_ABORTED) {
                 throw new Error("Unexpected Transaction Aborted! (Transaction should not have committed here)");
             } else {
@@ -191,7 +183,7 @@ export class DatabaseService {
                 await this.crud.mutation(txn, mu2);
             }
         } catch (e) {
-            this.logger.log("getEloDatumByUid unsuccessful");
+            this.logger.log("setSalaryAndModifySkillGroup unsuccessful");
             if (e === dgraph.ERR_ABORTED) {
                 throw new Error("Unexpected Transaction Aborted! (Transaction should not have committed here)");
             } else {
@@ -257,8 +249,8 @@ export class DatabaseService {
             const nowElo = result["Player.elo"] as number;
 
             return (minElo + maxElo + nowElo) / 3.0;
-
         } catch (e) {
+            this.logger.error(e);
             this.logger.log(`getSalaryEloByPlayerId: Could not get salary elo for player ${id}`);
             if (e === dgraph.ERR_ABORTED) {
                 throw new Error("Unexpected Transaction Aborted! (Transaction should not have committed here)");
@@ -337,7 +329,7 @@ export class DatabaseService {
         }
     }
 
-    async getRoundMetadataById(txn: Txn, roundId: number): Promise<{id: number; playedAt: string, orangeWon: boolean; scoreOrange: number; scoreBlue: number; blue: Array<{id: number; name: string; team: TeamColor; mvpr: number;}>; orange: Array<{id: number; name: string; team: TeamColor; mvpr: number;}>; uid: string; gameMode: GameMode; isScrim: boolean;}> {
+    async getRoundMetadataById(txn: Txn, roundId: number): Promise<{id: number; playedAt: string; orangeWon: boolean; scoreOrange: number; scoreBlue: number; blue: Array<{id: number; name: string; team: TeamColor; mvpr: number;}>; orange: Array<{id: number; name: string; team: TeamColor; mvpr: number;}>; uid: string; gameMode: GameMode; isScrim: boolean;}> {
         this.logger.verbose(`Getting Metadata for round ${roundId}`);
 
         try {
@@ -368,7 +360,7 @@ export class DatabaseService {
             const req = new dgraph.Request();
             req.setQuery(queryString);
             req.setCommitNow(true);
-            let result = (await this.crud.query(txn, queryString)).getJson().find_roundMetadata[0] as RoundMetadata;
+            const result = (await this.crud.query(txn, queryString)).getJson().find_roundMetadata[0] as RoundMetadata;
 
             result.playedAt = result["Round.timestamp"];
             this.logger.verbose(`Received ${JSON.stringify(result)}`);

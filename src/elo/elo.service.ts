@@ -67,8 +67,8 @@ export class EloService {
     }
 
     async calcNewElosForRound(gs: MatchSummary, gameMode: GameMode, isScrim: boolean, txn: Txn): Promise<number[]> {
-        let orangeData: EloPlayerData[] = [];
-        let blueData: EloPlayerData[] = [];
+        const orangeData: EloPlayerData[] = [];
+        const blueData: EloPlayerData[] = [];
 
         for (const player of gs.orange) {
             orangeData.push({
@@ -168,26 +168,22 @@ export class EloService {
         return result;
     }
 
-    async processSalaries(alsoDoRankouts: boolean): Promise<SalaryPayloadItem[][]> {
+    async processSalaries(alsoDoRankouts: boolean, txn: Txn): Promise<SalaryPayloadItem[][]> {
         // Called into from elo resolver
         const skillgroups = new Array(NUM_SKILL_GROUPS).fill(null)
             .map((_, i) => i + 1);
 
         this.logger.verbose(`Running salaries for skill groups ${skillgroups}. DoRankouts is ${alsoDoRankouts}`);
 
-        // Run through each skill group
-        const payload = await Promise.all(skillgroups.map(async sg => {
+        const allResults: SalaryPayloadItem[][] = [];
+        
+        for (const sg of skillgroups) {
             // Then each player in skill group
-            const txn = this.crud.getTransaction();
             const players = await this.dbService.getPlayersInSkillGroup(txn, sg);
-            await txn.commit();
+            const results: SalaryPayloadItem[] = [];
 
-            const promises = (players.map(async p => {
-                // Compare latest elo with thresholds for new salary (and
-                // rankup/down)
-                // This elo needs to be the *salary* ELO.
-                const txnp = this.crud.getTransaction();
-                const elo = await this.dbService.getSalaryEloByPlayerId(txnp, p["Player.id"] as number);
+            for (const p of players) {
+                const elo = await this.dbService.getSalaryEloByPlayerId(txn, p["Player.id"] as number);
                 const sal = this.getSalaryByEloAndSkillGroup(elo, sg);
 
                 let deltaP: SalaryPayloadItem;
@@ -197,7 +193,7 @@ export class EloService {
                     //   (-1/0/+1), degreeOfStiffness]}
                     deltaP = {
                         playerId: p["Player.id"] as number,
-                        ...(await this.checkRankouts(p["Player.id"] as number, sal, elo, sg)),
+                        ...(await this.checkRankouts(p["Player.id"] as number, sal, elo, sg, txn)),
                     };
                 } else {
                     deltaP = {
@@ -210,27 +206,21 @@ export class EloService {
                 // ONLY change skill group if it is a forced rankout, otherwise
                 // if soft, then don't make the change already
                 await this.dbService.setSalaryAndModifySkillGroup(
-                    txnp,
+                    txn,
                     deltaP.playerId,
                     deltaP.newSalary,
                     deltaP.rankout && deltaP.rankout?.degreeOfStiffness === DegreeOfStiffness.HARD ? deltaP.rankout.skillGroupChange === SkillGroupDelta.UP ? 1 : -1 : undefined,
                 );
 
-                await txnp.commit();
-
-                return deltaP;
-            }));
-
-            let results: SalaryPayloadItem[] = [];
-            for (const p of promises) {
-                results.push(await p);
+                results.push(deltaP);
             }
 
-            return results;
-        }));
+            allResults.push(results);
+        }
+
         // Return a big fat payload with deltas
-        this.logger.verbose(`Returning salary payload: ${JSON.stringify(payload)}`);
-        return payload;
+        this.logger.verbose(`Returning salary payload: ${JSON.stringify(allResults)}`);
+        return allResults;
     }
 
     getSalaryByEloAndSkillGroup(elo: number, skillGroup: SkillGroups): number {
@@ -250,9 +240,7 @@ export class EloService {
         throw new Error(`Unable to find matching salary for elo ${elo} in skill group ${skillGroup}`);
     }
 
-    async checkRankouts(pid: number, sal: number, elo: number, skillGroup: SkillGroups): Promise<Omit<SalaryPayloadItem, "playerId">> {
-        const txn = this.crud.getTransaction();
-
+    async checkRankouts(pid: number, sal: number, elo: number, skillGroup: SkillGroups, txn: Txn): Promise<Omit<SalaryPayloadItem, "playerId">> {
         if (elo > skillGroupUpThresholds[skillGroup]) {
             // Cannot go up anymore
             if (skillGroup === SkillGroups.PREMIER) return {newSalary: sal};
@@ -308,7 +296,6 @@ export class EloService {
             };
         }
 
-        await txn.commit();
         return {newSalary: sal};
     }
 
