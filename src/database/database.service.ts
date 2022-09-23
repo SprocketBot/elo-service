@@ -67,8 +67,14 @@ export class DatabaseService {
                                     Player.elodata {
                                         uid
                                         EloDatum.elo
-                                        EloDatum.next
-                                        EloDatum.previous
+                                        EloDatum.next {
+                                            uid
+                                            EloDatum.elo
+                                        }
+                                        EloDatum.previous {
+                                            uid
+                                            EloDatum.elo
+                                        }
                                     }
                                 }
                             }`;

@@ -84,6 +84,14 @@ export class DatabaseController {
         return result;
     }
 
+    @Get("setEloByPlayerId")
+    async setEloByPlayerId(): Promise<string> {
+        const txn = this.crud.getTransaction();
+        const result = await this.dbService.setEloByPlayerId(txn, 500, 1450);
+        await txn.commit();
+        return result;
+    }
+
     @Get("getPlayersInSkillGroup")
     async getPlayersInSkillGroup(): Promise<Player[]> {
         const txn = this.crud.getTransaction();
