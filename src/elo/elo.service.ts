@@ -168,7 +168,7 @@ export class EloService {
         return result;
     }
 
-    async processSalaries(alsoDoRankouts: boolean, txn: Txn): Promise<SalaryPayloadItem[][]> {
+    async processSalaries(alsoDoRankouts: boolean): Promise<SalaryPayloadItem[][]> {
         // Called into from elo resolver
         const skillgroups = new Array(NUM_SKILL_GROUPS).fill(null)
             .map((_, i) => i + 1);
@@ -178,12 +178,15 @@ export class EloService {
         const allResults: SalaryPayloadItem[][] = [];
         
         for (const sg of skillgroups) {
+            const txn = this.crud.getTransaction();
             // Then each player in skill group
             const players = await this.dbService.getPlayersInSkillGroup(txn, sg);
 
             const results: SalaryPayloadItem[] = [];
 
             for (const p of players) {
+                if (p["Player.id"] === 2398 || p["Player.id"] === 3021) continue;
+
                 const elo = await this.dbService.getSalaryEloByPlayerId(txn, p["Player.id"] as number);
                 const sal = this.getSalaryByEloAndSkillGroup(elo, sg);
 
@@ -215,12 +218,13 @@ export class EloService {
 
                 results.push(deltaP);
             }
-
+                
+            await txn.commit();
             allResults.push(results);
         }
 
         // Return a big fat payload with deltas
-        this.logger.verbose(`Returning salary payload: ${JSON.stringify(allResults)}`);
+        this.logger.verbose(`Returning salary payload`);
         return allResults;
     }
 

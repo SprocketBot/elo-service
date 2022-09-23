@@ -23,10 +23,7 @@ export class EloConsumer {
         const input = EloSchemas[EloEndpoint.CalculateSalaries].input.parse(job.data);
         this.logger.verbose(`Running job from core with inputs: ${JSON.stringify(input)}`);
 
-        const txn = this.crudService.getTransaction();
-        const dat = await this.eloService.processSalaries(input.doRankouts, txn);
-        await txn.commit();
-        return dat;
+        return this.eloService.processSalaries(input.doRankouts);
     }
 
     @Process(EloEndpoint.CalculateEloForMatch)
