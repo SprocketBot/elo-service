@@ -359,7 +359,6 @@ export class DatabaseService {
             `;
             const req = new dgraph.Request();
             req.setQuery(queryString);
-            req.setCommitNow(true);
             const result = (await this.crud.query(txn, queryString)).getJson().find_roundMetadata[0] as RoundMetadata;
 
             result.playedAt = result["Round.timestamp"];
