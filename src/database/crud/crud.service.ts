@@ -74,5 +74,4 @@ export class CrudService {
 
         return inner();
     }
-
 }
