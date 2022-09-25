@@ -149,6 +149,7 @@ export class DatabaseService {
               query(func: eq(Player.skillGroup, ${sg})) {
                 Player.id
                 Player.name
+                Player.salary
                 Player.elo
               }}
             `;
