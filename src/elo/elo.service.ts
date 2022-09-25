@@ -189,17 +189,21 @@ export class EloService {
 
                 const elo = await this.dbService.getSalaryEloByPlayerId(txn, p["Player.id"] as number);
                 const sal = this.getSalaryByEloAndSkillGroup(elo, sg);
-
                 let deltaP: SalaryPayloadItem;
 
                 if (alsoDoRankouts) {
                     // - Single payload: { [playerId, newSalary, sgDelta
                     //   (-1/0/+1), degreeOfStiffness]}
+                    const rankout = await this.checkRankouts(p["Player.id"] as number, sal, elo, sg, txn);
+                    if (!rankout.rankout && sal === p["Player.salary"]) continue;
+
                     deltaP = {
                         playerId: p["Player.id"] as number,
-                        ...(await this.checkRankouts(p["Player.id"] as number, sal, elo, sg, txn)),
+                        ...rankout,
                     };
                 } else {
+                    if (sal === p["Player.salary"]) continue;
+
                     deltaP = {
                         playerId: p["Player.id"] as number,
                         newSalary: sal,
