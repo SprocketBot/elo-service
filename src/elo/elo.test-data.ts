@@ -5,6 +5,7 @@ import {
 
 const match1: MatchSummary = {
     id: 1,
+    playedAt: "2022-09-22T00:00:00.000Z",
     orangeWon: true,
     scoreOrange: 2,
     scoreBlue: 1,
@@ -40,6 +41,7 @@ const match1: MatchSummary = {
 
 const match2: MatchSummary = {
     id: 2,
+    playedAt: "2022-09-22T00:00:00.000Z",
     orangeWon: true,
     scoreOrange: 2,
     scoreBlue: 1,
@@ -75,6 +77,7 @@ const match2: MatchSummary = {
 
 const match3: MatchSummary = {
     id: 3,
+    playedAt: "2022-09-22T00:00:00.000Z",
     orangeWon: true,
     scoreOrange: 2,
     scoreBlue: 1,

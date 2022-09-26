@@ -33,18 +33,23 @@ export class CrudService {
         this.client = new dgraph.DgraphClient(this.clientStub);
     }
 
+    /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call */
     getTransaction(opts?: TxnOptions): Txn {
         const output = this.client.newTxn(opts);
 
         const proxy = new Proxy(output, {
             apply(target: Txn, thisArg: any, args: any[]): unknown {
-                console.log({target, thisArg, args});
+                this.logger.log({
+                    target, thisArg, args,
+                });
+                
                 return target[thisArg.toString()](...args);
             },
         });
 
         return proxy;
     }
+    /* eslint-emable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call */
 
     async query(txn: Txn, ...rest: Parameters<Txn["query"]>): Promise<Response> {
         return txn.query(...rest);
@@ -69,5 +74,4 @@ export class CrudService {
 
         return inner();
     }
-
 }

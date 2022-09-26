@@ -1,8 +1,10 @@
 import {
     Injectable, Logger,
 } from "@nestjs/common";
-import { CrudService } from "../database/crud/crud.service";
+import type {Txn} from "dgraph-js";
+import {meanBy, sumBy} from "lodash";
 
+import {CrudService} from "../database/crud/crud.service";
 import {DatabaseService} from "../database/database.service";
 import type {
     CalculateEloForMatchInput,
@@ -27,6 +29,8 @@ import {
 } from "./elo.thresholds";
 import type {EloInput} from "./elo.types";
 import {NUM_SKILL_GROUPS, SkillGroups} from "./elo.types";
+
+interface EloPlayerData { playerId: number; elo: number; mvpr: number; }
 
 @Injectable()
 export class EloService {
@@ -62,49 +66,61 @@ export class EloService {
         return tempElo;
     }
 
-    async calcNewElosForRound(gs: MatchSummary, gameMode: GameMode, isScrim: boolean): Promise<number[]> {
-        const txn = this.crud.getTransaction();
-        const orangeElos = await Promise.all(gs.orange.map(async p => this.dbService.getEloByPlayerId(txn, p.id)));
-        const blueElos = await Promise.all(gs.blue.map(async p => this.dbService.getEloByPlayerId(txn, p.id)));
-        await txn.commit();
-        const avgOrangeElo = orangeElos.reduce((a, b) => a + b, 0) / orangeElos.length || 0;
-        const avgBlueElo = blueElos.reduce((a, b) => a + b, 0) / blueElos.length || 0;
-        const orangeMVPRs = gs.orange.map(p => p.mvpr);
-        const blueMVPRs = gs.blue.map(p => p.mvpr);
-        const allMVPRs = [...orangeMVPRs, ...blueMVPRs];
+    async calcNewElosForRound(gs: MatchSummary, gameMode: GameMode, isScrim: boolean, txn: Txn): Promise<number[]> {
+        const orangeData: EloPlayerData[] = [];
+        const blueData: EloPlayerData[] = [];
 
-        const sumOrange = orangeMVPRs.reduce((a, b) => a + b, 0);
-        const sumBlue = blueMVPRs.reduce((a, b) => a + b, 0);
-
-        const sumMVPRs: number[] = [];
-        // eslint-disable-next-line @typescript-eslint/no-unused-vars
-        for (const _ of orangeMVPRs) {
-            sumMVPRs.push(sumOrange);
-        }
-        for (let i = orangeMVPRs.length;i < (orangeMVPRs.length + blueMVPRs.length);i++) {
-            sumMVPRs.push(sumBlue);
-        }
-
-        const winProbs = [this.probabilityOfWin(avgOrangeElo, avgBlueElo),
-            this.probabilityOfWin(avgBlueElo, avgOrangeElo)]; // would be cool to broadcast this to the same length
-        const allElos = [...orangeElos, ...blueElos];
-        const numPlayers = gameMode === GameMode.DOUBLES ? 2 : 3;
-        const gd = gs.scoreOrange - gs.scoreBlue;
-
-        // build stats objects
-        this.logger.verbose(`Starting to build inputs. allElos: ${JSON.stringify(allElos)}`);
-        const inputs: EloInput[] = [];
-        for (let i = 0;i < allElos.length;i++) {
-            inputs.push({
-                oldElo: allElos[i],
-                goalDiff: (i < numPlayers) ? gd : -gd,
-                numPlayers: numPlayers,
-                mvpr: allMVPRs[i] / sumMVPRs[i],
-                winProb: (i < numPlayers) ? winProbs[0] : winProbs[1],
-                isWin: (i < numPlayers) ? gs.orangeWon : !gs.orangeWon,
-                isScrim: isScrim,
+        for (const player of gs.orange) {
+            orangeData.push({
+                playerId: player.id,
+                elo: await this.dbService.getEloByPlayerId(txn, player.id),
+                mvpr: player.mvpr,
             });
         }
+
+        for (const player of gs.blue) {
+            blueData.push({
+                playerId: player.id,
+                elo: await this.dbService.getEloByPlayerId(txn, player.id),
+                mvpr: player.mvpr,
+            });
+        }
+
+        const avgOrangeElo = meanBy(orangeData, o => o.elo);
+        const avgBlueElo = meanBy(blueData, o => o.elo);
+
+        const orangeMvpr = sumBy(orangeData, o => o.mvpr);
+        const blueMvpr = sumBy(blueData, o => o.mvpr);
+
+        const orangeWinProb = this.probabilityOfWin(avgOrangeElo, avgBlueElo);
+        const blueWinProb = this.probabilityOfWin(avgBlueElo, avgOrangeElo);
+        const numPlayers = gameMode === GameMode.DOUBLES ? 2 : 3;
+
+        const gd = Math.abs(gs.scoreOrange - gs.scoreBlue);
+        const inputs: EloInput[] = [];
+
+        orangeData.forEach(p => {
+            inputs.push({
+                oldElo: p.elo,
+                goalDiff: gd,
+                numPlayers: numPlayers,
+                mvpr: p.mvpr / orangeMvpr,
+                winProb: orangeWinProb,
+                isWin: gs.scoreOrange > gs.scoreBlue,
+                isScrim: isScrim,
+            });
+        });
+        blueData.forEach(p => {
+            inputs.push({
+                oldElo: p.elo,
+                goalDiff: gd,
+                numPlayers: numPlayers,
+                mvpr: p.mvpr / blueMvpr,
+                winProb: blueWinProb,
+                isWin: gs.scoreOrange < gs.scoreBlue,
+                isScrim: isScrim,
+            });
+        });
 
         // Calculate new elos for each player
         this.logger.verbose(`Using inputs for elo calcs: ${JSON.stringify(inputs)}`);
@@ -114,42 +130,41 @@ export class EloService {
         return newElos;
     }
 
-    async processRound(gs: MatchSummary, gameMode: GameMode, isScrim: boolean): Promise<string> {
+    async processRound(gs: MatchSummary, gameMode: GameMode, isScrim: boolean, txn: Txn): Promise<string> {
         const allPlayers = [...gs.orange.map(p => p.id), ...gs.blue.map(p => p.id)];
-        const newElos = await this.calcNewElosForRound(gs, gameMode, isScrim);
+        const newElos = await this.calcNewElosForRound(gs, gameMode, isScrim, txn);
 
         // And save them to the database
         const edUIDs: string[] = [];
         for (let i = 0;i < allPlayers.length;i++) {
             this.logger.verbose(`Setting elo for match ${gs.id}, player ${allPlayers[i]}, with elo ${newElos[i]}`);
-            const txni = this.crud.getTransaction();
-            const edUID = await this.dbService.setEloByPlayerId(txni, allPlayers[i], newElos[i]);
-            await txni.commit();
+
+            const edUID = await this.dbService.setEloByPlayerId(txn, allPlayers[i], newElos[i], new Date(gs.playedAt));
             edUIDs.push(edUID);
         }
 
         // Save the round to the database
-        const txn = this.crud.getTransaction();
         const uidResult = await this.dbService.saveRoundWithEloDatum(txn, gs, edUIDs, gameMode, isScrim);
-        await txn.commit();
+
         this.logger.verbose(`UID Result from round within processSeries: ${uidResult}`);
+
         return uidResult;
     }
 
-    async processSeries(payload: CalculateEloForMatchInput): Promise<string> {
+    async processSeries(payload: CalculateEloForMatchInput, txn: Txn): Promise<string> {
         this.logger.verbose(`Processing series stats and elo for series payload: ${JSON.stringify(payload)}`);
+
         const roundUIDs: string[] = [];
-        let i = 0;
-        for (i = 0;i < payload.numGames;i++) {
-            const uid = await this.processRound(payload.gameStats[i], payload.gameMode, payload.isScrim);
+
+        for (const round of payload.gameStats) {
+            const uid = await this.processRound(round, payload.gameMode, payload.isScrim, txn);
             this.logger.verbose(`Adding uid ${uid} to rounds list`);
+
             roundUIDs.push(uid);
         }
 
         // Save the whole series to the database
-        const txn = this.crud.getTransaction();
         const result = await this.dbService.saveSeriesWithRounds(txn, payload, roundUIDs);
-        await txn.commit();
         return result;
     }
 
@@ -160,31 +175,35 @@ export class EloService {
 
         this.logger.verbose(`Running salaries for skill groups ${skillgroups}. DoRankouts is ${alsoDoRankouts}`);
 
-        // Run through each skill group
-        const payload = await Promise.all(skillgroups.map(async sg => {
-            // Then each player in skill group
+        const allResults: SalaryPayloadItem[][] = [];
+        
+        for (const sg of skillgroups) {
             const txn = this.crud.getTransaction();
+            // Then each player in skill group
             const players = await this.dbService.getPlayersInSkillGroup(txn, sg);
-            await txn.commit();
 
-            return Promise.all(players.map(async p => {
-                // Compare latest elo with thresholds for new salary (and
-                // rankup/down)
-                // This elo needs to be the *salary* ELO.
-                const txnp = this.crud.getTransaction();
-                const elo = await this.dbService.getSalaryEloByPlayerId(txnp, p["Player.id"] as number);
+            const results: SalaryPayloadItem[] = [];
+
+            for (const p of players) {
+                if (p["Player.id"] === 2398 || p["Player.id"] === 3021) continue;
+
+                const elo = await this.dbService.getSalaryEloByPlayerId(txn, p["Player.id"] as number);
                 const sal = this.getSalaryByEloAndSkillGroup(elo, sg);
-
                 let deltaP: SalaryPayloadItem;
 
                 if (alsoDoRankouts) {
                     // - Single payload: { [playerId, newSalary, sgDelta
                     //   (-1/0/+1), degreeOfStiffness]}
+                    const rankout = await this.checkRankouts(p["Player.id"] as number, sal, elo, sg, txn);
+                    if (!rankout.rankout && sal === p["Player.salary"]) continue;
+
                     deltaP = {
                         playerId: p["Player.id"] as number,
-                        ...(await this.checkRankouts(p["Player.id"] as number, sal, elo, sg)),
+                        ...rankout,
                     };
                 } else {
+                    if (sal === p["Player.salary"]) continue;
+
                     deltaP = {
                         playerId: p["Player.id"] as number,
                         newSalary: sal,
@@ -195,20 +214,22 @@ export class EloService {
                 // ONLY change skill group if it is a forced rankout, otherwise
                 // if soft, then don't make the change already
                 await this.dbService.setSalaryAndModifySkillGroup(
-                    txnp,
+                    txn,
                     deltaP.playerId,
                     deltaP.newSalary,
                     deltaP.rankout && deltaP.rankout?.degreeOfStiffness === DegreeOfStiffness.HARD ? deltaP.rankout.skillGroupChange === SkillGroupDelta.UP ? 1 : -1 : undefined,
                 );
 
-                await txnp.commit();
+                results.push(deltaP);
+            }
+                
+            await txn.commit();
+            allResults.push(results);
+        }
 
-                return deltaP;
-            }));
-        }));
         // Return a big fat payload with deltas
-        this.logger.verbose(`Returning salary payload: ${JSON.stringify(payload)}`);
-        return payload;
+        this.logger.verbose(`Returning salary payload`);
+        return allResults;
     }
 
     getSalaryByEloAndSkillGroup(elo: number, skillGroup: SkillGroups): number {
@@ -228,9 +249,7 @@ export class EloService {
         throw new Error(`Unable to find matching salary for elo ${elo} in skill group ${skillGroup}`);
     }
 
-    async checkRankouts(pid: number, sal: number, elo: number, skillGroup: SkillGroups): Promise<Omit<SalaryPayloadItem, "playerId">> {
-        const txn = this.crud.getTransaction();
-
+    async checkRankouts(pid: number, sal: number, elo: number, skillGroup: SkillGroups, txn: Txn): Promise<Omit<SalaryPayloadItem, "playerId">> {
         if (elo > skillGroupUpThresholds[skillGroup]) {
             // Cannot go up anymore
             if (skillGroup === SkillGroups.PREMIER) return {newSalary: sal};
@@ -239,7 +258,7 @@ export class EloService {
             const newSal = this.getSalaryByEloAndSkillGroup(newElo, skillGroup - 1);
 
             await this.dbService.startNewEloChainByID(txn, pid, newElo);
-            
+
             return {
                 newSalary: newSal,
                 rankout: {
@@ -256,9 +275,9 @@ export class EloService {
 
             const newElo = newElosForRankouts[skillGroup + 1 as SkillGroups][1];
             const newSal = this.getSalaryByEloAndSkillGroup(newElo, skillGroup + 1);
-            
+
             await this.dbService.startNewEloChainByID(txn, pid, newElo);
-            
+
             return {
                 newSalary: newSal,
                 rankout: {
@@ -286,7 +305,6 @@ export class EloService {
             };
         }
 
-        await txn.commit();
         return {newSalary: sal};
     }
 
@@ -327,6 +345,7 @@ export class EloService {
             const roundMetadata = await this.dbService.getRoundMetadataById(txn, rId);
             const gs: MatchSummary = {
                 id: roundMetadata.id,
+                playedAt: roundMetadata.playedAt,
                 orangeWon: roundMetadata.orangeWon,
                 scoreOrange: roundMetadata.scoreOrange,
                 scoreBlue: roundMetadata.scoreBlue,
@@ -338,7 +357,7 @@ export class EloService {
 
             // Next, call calcNewElosForRound to, well, get the new elos for
             // this round for each player
-            const newElos = await this.calcNewElosForRound(gs, roundMetadata.gameMode, roundMetadata.isScrim);
+            const newElos = await this.calcNewElosForRound(gs, roundMetadata.gameMode, roundMetadata.isScrim, txn);
             const allPlayers = [...gs.orange.map(p => p.id), ...gs.blue.map(p => p.id)];
 
             const edUids: string[] = [];
@@ -371,7 +390,7 @@ export class EloService {
 
             // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
             const txn = this.crud.getTransaction();
-            const currentPlayer = await this.dbService.getPlayerById(txn, p.id);
+            const currentPlayer = await this.dbService.getPlayerById(txn, p.id) as {"Player.id": number;} | undefined;
 
             if (!currentPlayer?.["Player.id"]) {
                 // If they don't exist, create them first
@@ -389,7 +408,7 @@ export class EloService {
 
         // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
         const txn = this.crud.getTransaction();
-        const eloPlayer = await this.dbService.getPlayerById(txn, player.id);
+        const eloPlayer = await this.dbService.getPlayerById(txn, player.id) as {"Player.id": number;} | undefined;
         if (eloPlayer) return;
 
         const elo = salaryToElo[player.salary as keyof typeof salaryToElo];

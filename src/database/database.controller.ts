@@ -84,6 +84,14 @@ export class DatabaseController {
         return result;
     }
 
+    @Get("setEloByPlayerId")
+    async setEloByPlayerId(): Promise<string> {
+        const txn = this.crud.getTransaction();
+        const result = await this.dbService.setEloByPlayerId(txn, 500, 1450);
+        await txn.commit();
+        return result;
+    }
+
     @Get("getPlayersInSkillGroup")
     async getPlayersInSkillGroup(): Promise<Player[]> {
         const txn = this.crud.getTransaction();
@@ -123,8 +131,16 @@ export class DatabaseController {
         const txn = this.crud.getTransaction();
         console.log(txn);
         const result = await this.dbService.createNewPlayer(txn, 500, "The Shuckster", 14.0, 3, 1500);
-	const result1 = await this.dbService.createNewPlayer(txn, 501, "DaNigel", 13.5, 3, 1350);
-	await txn.commit();
-	console.log(result);
+	    const result1 = await this.dbService.createNewPlayer(txn, 501, "DaNigel", 13.5, 3, 1350);
+	    await txn.commit();
+	    console.log(result);
+    }
+
+    @Get("getEloByUid")
+    async getEloByUid(): Promise<string> {
+        const txn = this.crud.getTransaction();
+        const result = (await this.dbService.getEloDatumByUid(txn, "0xb")).find_elo[0];
+        console.log(result);
+        return result;
     }
 }
