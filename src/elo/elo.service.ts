@@ -217,7 +217,7 @@ export class EloService {
                     txn,
                     deltaP.playerId,
                     deltaP.newSalary,
-                    deltaP.rankout && deltaP.rankout?.degreeOfStiffness === DegreeOfStiffness.HARD ? deltaP.rankout.skillGroupChange === SkillGroupDelta.UP ? 1 : -1 : undefined,
+                    deltaP.rankout && deltaP.rankout?.degreeOfStiffness === DegreeOfStiffness.HARD ? deltaP.rankout.skillGroupChange === SkillGroupDelta.UP ? -1 : 1 : undefined,
                 );
 
                 results.push(deltaP);
