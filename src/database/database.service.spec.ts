@@ -1,6 +1,7 @@
 import {ConfigModule} from "@nestjs/config";
 import type {TestingModule} from "@nestjs/testing";
 import {Test} from "@nestjs/testing";
+import { CrudService } from "./crud/crud.service";
 
 import {DatabaseService} from "./database.service";
 
@@ -12,7 +13,7 @@ describe("DatabaseService", () => {
             imports: [
                 ConfigModule.forRoot(),
             ],
-            providers: [DatabaseService],
+            providers: [CrudService, DatabaseService],
         }).compile();
 
         service = module.get<DatabaseService>(DatabaseService);
