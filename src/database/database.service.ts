@@ -275,6 +275,10 @@ export class DatabaseService {
                 Round.rid
                 Round.elodata {
                   uid
+                  EloDatum.player {
+                    uid
+                    Player.id
+                  }
                   EloDatum.next {
                     uid
                   }
