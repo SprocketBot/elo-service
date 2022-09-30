@@ -29,8 +29,8 @@ export class DatabaseService {
                                     Player.elo
                                 }
                             }`;
-            // TODO: Do you need to commit a transaction to get query results?
             const result = await this.crud.query(txn, query);
+            console.log(result.getJson());
             this.logger.verbose(`Getting elo for player ${id}: ${result.getJson().find_player[0]["Player.elo"]}.`);
             return result.getJson().find_player[0]["Player.elo"] as number;
         } catch (e) {
