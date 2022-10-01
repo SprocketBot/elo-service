@@ -30,7 +30,6 @@ export class DatabaseService {
                                 }
                             }`;
             const result = await this.crud.query(txn, query);
-            console.log(result.getJson());
             this.logger.verbose(`Getting elo for player ${id}: ${result.getJson().find_player[0]["Player.elo"]}.`);
             return result.getJson().find_player[0]["Player.elo"] as number;
         } catch (e) {
