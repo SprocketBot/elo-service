@@ -856,6 +856,36 @@ export class DatabaseService {
             const mu = new dgraph.Mutation();
             mu.setSetNquads(`<${uid}> <EloDatum.elo> "${elo}" .`);
             await this.crud.mutation(txn, mu);
+
+            // If this is the end of the elo chain, set the player's elo to the
+            // new value as well
+            const queryString = `{
+                data(func: uid(${uid})) {
+                    uid
+                    EloDatum.elo
+                    EloDatum.next
+                    EloDatum.invalidated
+                    player: ~Player.elodata {
+                        uid
+                        Player.id
+                        Player.elo
+                    }
+                }
+            }`;
+
+            const postMutation = await this.crud.query(txn, queryString);
+            const data = postMutation.getJson().data[0];
+            const nextUid = data["EloDatum.next"];
+
+            if(!nextUid) {
+                if (data["player"] && data["player"][0]) {
+                    const puid = data["player"][0]["uid"];
+                    const mu2 = new dgraph.Mutation();
+                    const mutationString = `<${puid}> <Player.elo> "${elo}" .`;
+                    mu.setSetNquads(mutationString);
+                    await this.crud.mutation(txn, mu2);
+                }
+            }
         }  catch (e) {
             this.logger.error(e);
             this.logger.verbose("setEloByUid: Elo datum change unsuccessful");
@@ -868,6 +898,25 @@ export class DatabaseService {
         }
     }
 
+    async revalidateEloByUid(txn: Txn, uid: string): Promise<void> {
+        this.logger.verbose(`Revalidating elo datum ${uid}`);
+
+        try {
+            const mu = new dgraph.Mutation();
+            mu.setSetNquads(`<${uid}> <EloDatum.invalidated> "false" .`);
+
+            await this.crud.mutation(txn, mu);
+        } catch (e) {
+            this.logger.error(e);
+            this.logger.verbose("revalidateEloByUid unsuccessful");
+            if (e === dgraph.ERR_ABORTED) {
+                throw new Error("Unexpected Transaction Aborted! (Transaction should not have committed here)");
+            } else {
+                throw e;
+            }
+        }
+ 
+    }
     async invalidateEloByUid(txn: Txn, uid: string): Promise<void> {
         this.logger.verbose(`Invalidating elo datum ${uid}`);
 

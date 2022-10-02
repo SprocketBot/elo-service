@@ -32,8 +32,6 @@ describe("EloService", () => {
         crud = module.get<CrudService>(CrudService);
     });
 
-    // TODO: Figure out how to mock Bull for EloService
-
     it("This is an integration test", () => {
         expect(service).toBeDefined();
     });
@@ -69,7 +67,7 @@ describe("EloService", () => {
     });
 
     describe("processSeries", () => {
-        it("Should be able to process a whole series without errors", async () => {
+        it("Should get reasonable results from processing a series", async () => {
             const ids = [2942, 2012, 2633, 2231];
             const txn = crud.getTransaction();
 
@@ -82,8 +80,6 @@ describe("EloService", () => {
             const result = await service.processSeries(TestPayload1, txn);
             const nigelsElo = await dbService.getEloByPlayerId(txn, nigelsId);
 
-            // elos.map(async e => await dbService.setEloByPlayerId(txn, e[0],
-            // e[1])); 
             for (const e of elos) {
                 await dbService.setEloByPlayerId(txn, e[0], e[1]);
             }
@@ -92,9 +88,8 @@ describe("EloService", () => {
             await txn.commit();
 
             expect(result).toBeTruthy();
-            expect(nigelsElo).toBe(1459.263883);
-            expect(nigelsElo2).toBe(1446.063757);
-            
+            expect(nigelsElo).toBe(1459.263883); // Elo after series
+            expect(nigelsElo2).toBe(elos[0][1]); // Elo before series
 
         });
     });
@@ -118,5 +113,10 @@ describe("EloService", () => {
 
     it("NCP a series", async () => {
         await service.recalcNCPs([1,2,3], true);
+
+        const txn = crud.getTransaction();
+        const nigelsElo = await dbService.getEloByPlayerId(txn, nigelsId);
+        await txn.commit();
+        expect(nigelsElo).toBe(1475);
     })
 });
