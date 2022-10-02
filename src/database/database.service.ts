@@ -309,24 +309,29 @@ export class DatabaseService {
 
     }
 
-    async getRoundFromEloData(txn: Txn, uid: string): Promise<Round> {
+    async getRoundFromEloData(txn: Txn, uid: string): Promise<number | undefined> {
         this.logger.verbose(`Getting round for EloData ${uid}`);
 
         try {
             const queryString = `{
               find_round(func: uid(${uid})) {
                 uid
-                EloDatum.round {
-                  uid
-                  Round.id
+                round: ~Round.elodata {
+                    uid
+                    Round.id
                 }
-              }}
-            `;
+              }
+            }`;
+
             // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
             const result = (await this.crud.query(txn, queryString)).getJson().find_round[0];
 
-            this.logger.verbose(`Received ${JSON.stringify(result)}`);
-            return result["EloDatum.round"] as Round;
+            this.logger.verbose(`In getRoundFromEloData, received ${JSON.stringify(result)}`);
+            if (result["round"] && result["round"][0]) {
+                return result["round"][0]["Round.id"] as number;
+            } else {
+                return undefined;
+            }
         } catch (e) {
             this.logger.log(`getRoundFromEloData: Could not get round for elo data ${uid}`);
             if (e === dgraph.ERR_ABORTED) {
@@ -399,7 +404,9 @@ export class DatabaseService {
                     const next = await this.getRoundFromEloData(txn, nextUid);
 
                     // then recurse
-                    await recurse(next["Round.id"] as number);
+                    if (next) {
+                        await recurse(next as number);
+                    }
                 }
             }
         };

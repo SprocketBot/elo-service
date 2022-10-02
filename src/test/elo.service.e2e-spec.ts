@@ -115,4 +115,8 @@ describe("EloService", () => {
         await txn.commit();
         expect(player["Player.skillGroup"]).toBe(3);
     });
+
+    it("NCP a series", async () => {
+        await service.recalcNCPs([1,2,3], true);
+    })
 });
