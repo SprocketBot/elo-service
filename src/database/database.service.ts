@@ -434,6 +434,7 @@ export class DatabaseService {
                     Player.name
                     Player.id
                     Player.skillGroup
+                    Player.salary
                     Player.elo
                   }
             }`;

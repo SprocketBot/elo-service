@@ -149,5 +149,6 @@ export class DatabaseController {
         console.log(JSON.stringify(salary));
         const txn = this.crud.getTransaction();
         await this.dbService.setSalaryAndSkillGroup(txn, playerId, salary, skillGroup);
+        await txn.commit();
     }
 }
