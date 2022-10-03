@@ -197,14 +197,14 @@ export class EloService {
                     // - Single payload: { [playerId, newSalary, sgDelta
                     //   (-1/0/+1), degreeOfStiffness]}
                     const rankout = await this.checkRankouts(p["Player.id"] as number, sal, elo, sg, txn);
-                    if (!rankout.rankout && sal === p["Player.salary"]) continue;
+                    // if (!rankout.rankout && sal === p["Player.salary"]) continue;
 
                     deltaP = {
                         playerId: p["Player.id"] as number,
                         ...rankout,
                     };
                 } else {
-                    if (sal === p["Player.salary"]) continue;
+                    // if (sal === p["Player.salary"]) continue;
 
                     deltaP = {
                         playerId: p["Player.id"] as number,

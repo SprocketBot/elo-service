@@ -206,6 +206,7 @@ export class DatabaseService {
             const mu2 = new dgraph.Mutation();
             mu2.setSetNquads(`<${player.uid}> <Player.skillGroup> "${skillGroup as number}" .`);
             await this.crud.mutation(txn, mu2);
+            this.logger.verbose(`Successfully saved new salary ${newSalary} and skill group ${skillGroup} for player ${playerId}`);
         } catch (e) {
             this.logger.log("setSalaryAndSkillGroup: Could not set skill group and salary for player.");
             if (e === dgraph.ERR_ABORTED) {
