@@ -3,7 +3,7 @@ import {BullModule} from "@nestjs/bull";
 import {Logger, Module} from "@nestjs/common";
 import {ConfigModule, ConfigService} from "@nestjs/config";
 import {readFileSync} from "fs";
-import { CrudService } from "src/database/crud/crud.service";
+import { CrudService } from "../database/crud/crud.service";
 
 import {DatabaseModule} from "../database/database.module";
 import {EloConnectorModule} from "../elo-connector/elo-connector.module";

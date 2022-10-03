@@ -23,3 +23,33 @@ export const eloDatumByType = `{
     previous
   }
 }`;
+
+const roundsForNCPs = `{
+              find_roundMetadata(func: eq(Round.id, 1)) {
+                uid
+                Round.id
+                Round.orangeWon
+                Round.scoreOrange
+                Round.scoreBlue
+                Round.timestamp
+                Round.blue {
+                    PlayerStats.id
+                    PlayerStats.player
+                    PlayerStats.team
+                    PlayerStats.mvpr
+                }
+                Round.orange {
+                    PlayerStats.id
+                    PlayerStats.player
+                    PlayerStats.team
+                    PlayerStats.mvpr
+                }
+                Round.gameMode
+                Round.isScrim
+                Round.elodata {
+                  uid
+                  EloDatum.elo
+                  EloDatum.invalidated
+                }
+              }
+            }`;
