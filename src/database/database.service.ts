@@ -917,6 +917,7 @@ export class DatabaseService {
         }
  
     }
+
     async invalidateEloByUid(txn: Txn, uid: string): Promise<void> {
         this.logger.verbose(`Invalidating elo datum ${uid}`);
 
