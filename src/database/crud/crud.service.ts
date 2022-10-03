@@ -49,7 +49,7 @@ export class CrudService {
 
         return proxy;
     }
-    /* eslint-emable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call */
+    /* eslint-enable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call */
 
     async query(txn: Txn, ...rest: Parameters<Txn["query"]>): Promise<Response> {
         return txn.query(...rest);
