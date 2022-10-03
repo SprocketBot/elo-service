@@ -1,8 +1,8 @@
-import {Controller, Get} from "@nestjs/common";
+import {Controller, Get, Post, Query} from "@nestjs/common";
 
 import type {Player} from "../elo/elo.types";
-import {SkillGroups} from "../elo/elo.types";
 import {CrudService} from "./crud/crud.service";
+import { SkillGroups } from "../elo/elo.types";
 import {DatabaseService} from "./database.service";
 
 /* eslint-disable */
@@ -142,5 +142,13 @@ export class DatabaseController {
         const result = (await this.dbService.getEloDatumByUid(txn, "0xb")).find_elo[0];
         console.log(result);
         return result;
+    }
+
+    @Post("morphSkillgroup")
+    async morphSkillgroup(@Query('playerId') playerId, @Query('salary') salary, @Query('skillGroup') skillGroup): Promise<void> {
+        console.log(JSON.stringify(salary));
+        const txn = this.crud.getTransaction();
+        await this.dbService.setSalaryAndSkillGroup(txn, playerId, salary, skillGroup);
+        await txn.commit();
     }
 }

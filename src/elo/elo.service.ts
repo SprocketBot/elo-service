@@ -12,7 +12,9 @@ import type {
     MatchSummary,
     NewPlayer,
     NewPlayerBySalary,
+    PlayerSummary,
     SalaryPayloadItem,
+    TeamColor,
 } from "../elo-connector";
 import {
     DegreeOfStiffness,
@@ -195,14 +197,14 @@ export class EloService {
                     // - Single payload: { [playerId, newSalary, sgDelta
                     //   (-1/0/+1), degreeOfStiffness]}
                     const rankout = await this.checkRankouts(p["Player.id"] as number, sal, elo, sg, txn);
-                    if (!rankout.rankout && sal === p["Player.salary"]) continue;
+                    // if (!rankout.rankout && sal === p["Player.salary"]) continue;
 
                     deltaP = {
                         playerId: p["Player.id"] as number,
                         ...rankout,
                     };
                 } else {
-                    if (sal === p["Player.salary"]) continue;
+                    // if (sal === p["Player.salary"]) continue;
 
                     deltaP = {
                         playerId: p["Player.id"] as number,
@@ -217,7 +219,7 @@ export class EloService {
                     txn,
                     deltaP.playerId,
                     deltaP.newSalary,
-                    deltaP.rankout && deltaP.rankout?.degreeOfStiffness === DegreeOfStiffness.HARD ? deltaP.rankout.skillGroupChange === SkillGroupDelta.UP ? 1 : -1 : undefined,
+                    deltaP.rankout && deltaP.rankout?.degreeOfStiffness === DegreeOfStiffness.HARD ? deltaP.rankout.skillGroupChange === SkillGroupDelta.UP ? -1 : 1 : undefined,
                 );
 
                 results.push(deltaP);
@@ -323,7 +325,7 @@ export class EloService {
                 // removing any affect on elo from this round
                 const roundAndEloData = await this.dbService.getRoundWithEloData(txn, roundId);
 
-                for (const ed of roundAndEloData.elodata) {
+                for (const ed of roundAndEloData["Round.elodata"]) {
                     if (!ed["EloDatum.previous"]) throw new Error(`Error setting roundId=${roundId} to NCP because related EloData with id=${ed.uid} has no previous node.`);
                     await this.dbService.setEloByUid(txn, ed.uid, ed["EloDatum.previous"]["EloDatum.elo"] as number);
                 }
@@ -343,43 +345,70 @@ export class EloService {
             // First, get the MatchSummary object from the DB, along with
             // GameMode and IsScrim
             const roundMetadata = await this.dbService.getRoundMetadataById(txn, rId);
+
+            // Transform the player summaries from DGraph's horrid format to
+            // something we can easily process for later consumption.
+            const orange = this.transformPlayerSummaries(roundMetadata["Round.orange"]);
+            const blue = this.transformPlayerSummaries(roundMetadata["Round.blue"]);
+
+            // Build the MatchSummary object for consumption by calcNewElos
             const gs: MatchSummary = {
-                id: roundMetadata.id,
-                playedAt: roundMetadata.playedAt,
-                orangeWon: roundMetadata.orangeWon,
-                scoreOrange: roundMetadata.scoreOrange,
-                scoreBlue: roundMetadata.scoreBlue,
-                blue: roundMetadata.blue,
-                orange: roundMetadata.orange,
+                id: roundMetadata["Round.id"],
+                playedAt: roundMetadata["Round.timestamp"],
+                orangeWon: roundMetadata["Round.orangeWon"],
+                scoreOrange: roundMetadata["Round.scoreOrange"],
+                scoreBlue: roundMetadata["Round.scoreBlue"],
+                blue: blue,
+                orange: orange,
             };
 
+            // Find the current eloData for this round, since we have to recalc it
             const roundEloData = await this.dbService.getRoundWithEloData(txn, rId);
 
             // Next, call calcNewElosForRound to, well, get the new elos for
             // this round for each player
-            const newElos = await this.calcNewElosForRound(gs, roundMetadata.gameMode, roundMetadata.isScrim, txn);
-            const allPlayers = [...gs.orange.map(p => p.id), ...gs.blue.map(p => p.id)];
+            const newElos = await this.calcNewElosForRound(gs, roundMetadata["Round.gameMode"], roundMetadata["Round.isScrim"], txn);
+            const allPlayers = [...gs.orange.map(p => p["PlayerStats.id"]), ...gs.blue.map(p => p["PlayerStats.id"])];
 
+            // Sloppiest O(n^2) matching algo you ever saw, but N < 6 so meh
+            // Match EloDatum objects from the DB with player ids in the round
             const edUids: string[] = [];
             for (const player of allPlayers) {
-                for (const ed of roundEloData.elodata) {
-                    if (ed.player.pid === player) {
+                for (const ed of roundEloData["Round.elodata"]) {
+                    if (ed["EloDatum.player"]["Player.id"] === player) {
                         edUids.push(ed.uid);
                     }
                 }
             }
 
+            // Finally, now that we have the data recalculated and matched to
+            // player ids, write the new elo values for these datums back to the
+            // DB.
             let i: number;
             for (i = 0;i < edUids.length;i++) {
-                const txni = this.crud.getTransaction();
-                await this.dbService.setEloByUid(txni, edUids[i], newElos[i]);
-                await txni.commit();
+                await this.dbService.setEloByUid(txn, edUids[i], newElos[i]);
             }
 
         }
 
         await txn.commit();
         this.logger.verbose(`${r} End recalcNcps`);
+    }
+
+    transformPlayerSummaries(input: any): PlayerSummary[] {
+            const orange: PlayerSummary[] = [];
+            for (const op of input) {
+                const ps: PlayerSummary = {
+                    id: op["Player.id"],
+                    name: op["Player.name"],
+                    team: op["PlayerStats.team"] as TeamColor,
+                    mvpr: op["PlayerStats.mvpr"],
+                }
+
+                orange.push(ps);
+            }
+
+            return orange;
     }
 
     async addPlayers(input: NewPlayer[]): Promise<void> {

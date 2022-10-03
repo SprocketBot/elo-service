@@ -29,7 +29,6 @@ export class DatabaseService {
                                     Player.elo
                                 }
                             }`;
-            // TODO: Do you need to commit a transaction to get query results?
             const result = await this.crud.query(txn, query);
             this.logger.verbose(`Getting elo for player ${id}: ${result.getJson().find_player[0]["Player.elo"]}.`);
             return result.getJson().find_player[0]["Player.elo"] as number;
@@ -207,6 +206,7 @@ export class DatabaseService {
             const mu2 = new dgraph.Mutation();
             mu2.setSetNquads(`<${player.uid}> <Player.skillGroup> "${skillGroup as number}" .`);
             await this.crud.mutation(txn, mu2);
+            this.logger.verbose(`Successfully saved new salary ${newSalary} and skill group ${skillGroup} for player ${playerId}`);
         } catch (e) {
             this.logger.log("setSalaryAndSkillGroup: Could not set skill group and salary for player.");
             if (e === dgraph.ERR_ABORTED) {
@@ -275,6 +275,10 @@ export class DatabaseService {
                 Round.rid
                 Round.elodata {
                   uid
+                  EloDatum.player {
+                    uid
+                    Player.id
+                  }
                   EloDatum.next {
                     uid
                   }
@@ -306,24 +310,29 @@ export class DatabaseService {
 
     }
 
-    async getRoundFromEloData(txn: Txn, uid: string): Promise<Round> {
+    async getRoundFromEloData(txn: Txn, uid: string): Promise<number | undefined> {
         this.logger.verbose(`Getting round for EloData ${uid}`);
 
         try {
             const queryString = `{
               find_round(func: uid(${uid})) {
                 uid
-                EloDatum.round {
-                  uid
-                  Round.id
+                round: ~Round.elodata {
+                    uid
+                    Round.id
                 }
-              }}
-            `;
+              }
+            }`;
+
             // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
             const result = (await this.crud.query(txn, queryString)).getJson().find_round[0];
 
-            this.logger.verbose(`Received ${JSON.stringify(result)}`);
-            return result["EloDatum.round"] as Round;
+            this.logger.verbose(`In getRoundFromEloData, received ${JSON.stringify(result)}`);
+            if (result["round"] && result["round"][0]) {
+                return result["round"][0]["Round.id"] as number;
+            } else {
+                return undefined;
+            }
         } catch (e) {
             this.logger.log(`getRoundFromEloData: Could not get round for elo data ${uid}`);
             if (e === dgraph.ERR_ABORTED) {
@@ -396,7 +405,9 @@ export class DatabaseService {
                     const next = await this.getRoundFromEloData(txn, nextUid);
 
                     // then recurse
-                    await recurse(next["Round.id"] as number);
+                    if (next) {
+                        await recurse(next as number);
+                    }
                 }
             }
         };
@@ -423,6 +434,7 @@ export class DatabaseService {
                     Player.name
                     Player.id
                     Player.skillGroup
+                    Player.salary
                     Player.elo
                   }
             }`;
@@ -846,6 +858,36 @@ export class DatabaseService {
             const mu = new dgraph.Mutation();
             mu.setSetNquads(`<${uid}> <EloDatum.elo> "${elo}" .`);
             await this.crud.mutation(txn, mu);
+
+            // If this is the end of the elo chain, set the player's elo to the
+            // new value as well
+            const queryString = `{
+                data(func: uid(${uid})) {
+                    uid
+                    EloDatum.elo
+                    EloDatum.next
+                    EloDatum.invalidated
+                    player: ~Player.elodata {
+                        uid
+                        Player.id
+                        Player.elo
+                    }
+                }
+            }`;
+
+            const postMutation = await this.crud.query(txn, queryString);
+            const data = postMutation.getJson().data[0];
+            const nextUid = data["EloDatum.next"];
+
+            if(!nextUid) {
+                if (data["player"] && data["player"][0]) {
+                    const puid = data["player"][0]["uid"];
+                    const mu2 = new dgraph.Mutation();
+                    const mutationString = `<${puid}> <Player.elo> "${elo}" .`;
+                    mu.setSetNquads(mutationString);
+                    await this.crud.mutation(txn, mu2);
+                }
+            }
         }  catch (e) {
             this.logger.error(e);
             this.logger.verbose("setEloByUid: Elo datum change unsuccessful");
@@ -856,6 +898,26 @@ export class DatabaseService {
                 throw e;
             }
         }
+    }
+
+    async revalidateEloByUid(txn: Txn, uid: string): Promise<void> {
+        this.logger.verbose(`Revalidating elo datum ${uid}`);
+
+        try {
+            const mu = new dgraph.Mutation();
+            mu.setSetNquads(`<${uid}> <EloDatum.invalidated> "false" .`);
+
+            await this.crud.mutation(txn, mu);
+        } catch (e) {
+            this.logger.error(e);
+            this.logger.verbose("revalidateEloByUid unsuccessful");
+            if (e === dgraph.ERR_ABORTED) {
+                throw new Error("Unexpected Transaction Aborted! (Transaction should not have committed here)");
+            } else {
+                throw e;
+            }
+        }
+ 
     }
 
     async invalidateEloByUid(txn: Txn, uid: string): Promise<void> {
