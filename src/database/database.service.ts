@@ -257,10 +257,11 @@ export class DatabaseService {
                 return eloDate > twoWeeksAgo;
             }).filter(e => !e["EloDatum.invalidated"])
                 .map(e => e["EloDatum.elo"] as number)
+                .filter(e => new Date(e["EloDatum.timestamp"]) > twoWeeksAgo)
                 .filter(e => !Number.isNaN(e as number)) as number[];
 
-            const minElo = Math.min(...lastTwoWeeksElo);
-            const maxElo = Math.max(...lastTwoWeeksElo);
+            const minElo = lastTwoWeeksElo.length !== 0 ? Math.min(...lastTwoWeeksElo) : result["Player.elo"] as number;
+            const maxElo = lastTwoWeeksElo.length !== 0 ? Math.max(...lastTwoWeeksElo) : result["Player.elo"] as number;
             const nowElo = result["Player.elo"] as number;
 
             return (minElo + maxElo + nowElo) / 3.0;
