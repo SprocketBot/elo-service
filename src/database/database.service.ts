@@ -5,6 +5,7 @@
 import {Injectable, Logger} from "@nestjs/common";
 import type {Txn} from "dgraph-js";
 import dgraph from "dgraph-js";
+import * as fs from "fs";
 
 import type {
     Player, Round, SkillGroups,
@@ -18,6 +19,15 @@ export class DatabaseService {
     private readonly logger = new Logger(DatabaseService.name);
 
     constructor(private readonly crud: CrudService) { }
+
+    async onApplicationBootstrap(): Promise<void> {
+        const schemaBuffer = fs.readFileSync("./src/database/schema/Dgraph.schema.curlable");
+        const schemaData = schemaBuffer.toString();
+        const op = new dgraph.Operation();
+        op.setSchema(schemaData);
+        op.setRunInBackground(true);
+        await this.crud.alter(op);
+    }
 
     async getEloByPlayerId(txn: Txn, id: number): Promise<number> {
         try {
@@ -247,10 +257,11 @@ export class DatabaseService {
                 return eloDate > twoWeeksAgo;
             }).filter(e => !e["EloDatum.invalidated"])
                 .map(e => e["EloDatum.elo"] as number)
+                .filter(e => new Date(e["EloDatum.timestamp"]) > twoWeeksAgo)
                 .filter(e => !Number.isNaN(e as number)) as number[];
 
-            const minElo = Math.min(...lastTwoWeeksElo);
-            const maxElo = Math.max(...lastTwoWeeksElo);
+            const minElo = lastTwoWeeksElo.length !== 0 ? Math.min(...lastTwoWeeksElo) : result["Player.elo"] as number;
+            const maxElo = lastTwoWeeksElo.length !== 0 ? Math.max(...lastTwoWeeksElo) : result["Player.elo"] as number;
             const nowElo = result["Player.elo"] as number;
 
             return (minElo + maxElo + nowElo) / 3.0;
