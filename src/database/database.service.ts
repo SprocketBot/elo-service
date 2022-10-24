@@ -5,6 +5,7 @@
 import {Injectable, Logger} from "@nestjs/common";
 import type {Txn} from "dgraph-js";
 import dgraph from "dgraph-js";
+import * as fs from "fs";
 
 import type {
     Player, Round, SkillGroups,
@@ -18,6 +19,15 @@ export class DatabaseService {
     private readonly logger = new Logger(DatabaseService.name);
 
     constructor(private readonly crud: CrudService) { }
+
+    async onApplicationBootstrap(): Promise<void> {
+        const schemaBuffer = fs.readFileSync("./src/database/schema/Dgraph.schema");
+        const schemaData = schemaBuffer.toString();
+        const op = new dgraph.Operation();
+        op.setSchema(schemaData);
+        op.setRunInBackground(true);
+        await this.crud.alter(op);
+    }
 
     async getEloByPlayerId(txn: Txn, id: number): Promise<number> {
         try {
