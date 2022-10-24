@@ -21,7 +21,7 @@ export class DatabaseService {
     constructor(private readonly crud: CrudService) { }
 
     async onApplicationBootstrap(): Promise<void> {
-        const schemaBuffer = fs.readFileSync("./src/database/schema/Dgraph.schema");
+        const schemaBuffer = fs.readFileSync("./src/database/schema/Dgraph.schema.curlable");
         const schemaData = schemaBuffer.toString();
         const op = new dgraph.Operation();
         op.setSchema(schemaData);
