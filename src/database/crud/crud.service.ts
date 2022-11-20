@@ -1,7 +1,7 @@
 import {Injectable, Logger} from "@nestjs/common";
 import {ConfigService} from "@nestjs/config";
-import type {
-    DgraphClient, DgraphClientStub, Mutation, Response,
+import {
+    DgraphClient, DgraphClientStub, Mutation, Operation, Response,
     Txn, TxnOptions,
 } from "dgraph-js";
 import dgraph from "dgraph-js";
@@ -74,5 +74,9 @@ export class CrudService {
         };
 
         return inner();
+    }
+
+    async alter(op: Operation): Promise<void> {
+        await this.client.alter(op);
     }
 }
