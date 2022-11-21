@@ -26,7 +26,13 @@ export class DatabaseService {
         const op = new dgraph.Operation();
         op.setSchema(schemaData);
         op.setRunInBackground(true);
-        await this.crud.alter(op);
+        try {
+            await this.crud.alter(op);
+            this.logger.log(`Updated DGraph Schema.`);
+        } catch (e) {
+            this.logger.error(`Failed to update DGraph Schema.`, e);
+        }
+
     }
 
     async getEloByPlayerId(txn: Txn, id: number): Promise<number> {
@@ -245,13 +251,13 @@ export class DatabaseService {
                 }
               }}
             `;
-            
+
             const result = (await this.crud.query(txn, queryString)).getJson().find_salaryElo[0];
 
             const twoWeeksAgo: Date = new Date();
 
             twoWeeksAgo.setDate(twoWeeksAgo.getDate() - 14);
-            
+
             const lastTwoWeeksElo = result["Player.elodata"].filter(e => {
                 const eloDate = new Date(e["EloDatum.timestamp"] as string);
                 return eloDate > twoWeeksAgo;
@@ -339,11 +345,11 @@ export class DatabaseService {
             const result = (await this.crud.query(txn, queryString)).getJson().find_round[0];
 
             this.logger.verbose(`In getRoundFromEloData, received ${JSON.stringify(result)}`);
-            if (result["round"] && result["round"][0]) {
-                return result["round"][0]["Round.id"] as number;
-            } else {
-                return undefined;
+            if (result.round && result.round[0]) {
+                return result.round[0]["Round.id"] as number;
             }
+            return undefined;
+
         } catch (e) {
             this.logger.log(`getRoundFromEloData: Could not get round for elo data ${uid}`);
             if (e === dgraph.ERR_ABORTED) {
@@ -417,7 +423,7 @@ export class DatabaseService {
 
                     // then recurse
                     if (next) {
-                        await recurse(next as number);
+                        await recurse(next);
                     }
                 }
             }
@@ -585,7 +591,7 @@ export class DatabaseService {
                     "EloDatum.player": {uid: string; "Player.id": number;};
                 }>;
             }>;
-            
+
             return data.flatMap(d => d["Round.elodata"].flatMap(elo => ({
                 roundUid: d.uid,
                 roundId: d["Round.id"],
@@ -890,9 +896,9 @@ export class DatabaseService {
             const data = postMutation.getJson().data[0];
             const nextUid = data["EloDatum.next"];
 
-            if(!nextUid) {
-                if (data["player"] && data["player"][0]) {
-                    const puid = data["player"][0]["uid"];
+            if (!nextUid) {
+                if (data.player && data.player[0]) {
+                    const puid = data.player[0].uid;
                     const mu2 = new dgraph.Mutation();
                     const mutationString = `<${puid}> <Player.elo> "${elo}" .`;
                     mu.setSetNquads(mutationString);
@@ -928,7 +934,7 @@ export class DatabaseService {
                 throw e;
             }
         }
- 
+
     }
 
     async invalidateEloByUid(txn: Txn, uid: string): Promise<void> {
