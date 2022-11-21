@@ -40,7 +40,7 @@ export class EloConsumer {
             } catch (e) {
                 if (e === ERR_ABORTED) {
                     if (i < 5) {
-                        await new Promise<void>(r => { setTimeout(r, 500 * i) });
+                        await new Promise<void>(r => { setTimeout(r, Math.pow(2, i) * 500) });
                         return runJob(i + 1);
                     }
                     throw new Error("Transaction failed 5 times");
@@ -89,7 +89,7 @@ export class EloConsumer {
     async changeSkillGroup(job: Job): Promise<EloOutput<EloEndpoint.SGChange>> {
         const input = EloSchemas[EloEndpoint.SGChange].input.parse(job.data);
         this.logger.verbose(`Changing skill group for player. Inputs: ${JSON.stringify(input)}`);
-        
+
         await this.eloService.changeSkillGroup(input);
         return {};
     }

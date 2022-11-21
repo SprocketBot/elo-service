@@ -42,7 +42,7 @@ export class CrudService {
                 this.logger.log({
                     target, thisArg, args,
                 });
-                
+
                 return target[thisArg.toString()](...args);
             },
         });
@@ -60,6 +60,7 @@ export class CrudService {
             try {
                 return await txn.mutate(mutation);
             } catch (e) {
+                this.logger.warn(`Error committing mutation: ${e.message}`);
                 if (e === dgraph.ERR_ABORTED) {
                     if (i < 5) {
                         await new Promise<void>(r => { setTimeout(r, 500 * i) });
