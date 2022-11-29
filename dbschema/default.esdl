@@ -23,8 +23,8 @@ module default {
 
     type SkillGroupBucket {
         required link skillGroup -> SkillGroup;
-        required property minimum: int32;
-        property salary: float32;
+        required property minimum -> int32;
+        property salary -> float32;
         property rankoutDirection -> RankoutDirection;
         property rankoutForced -> bool;
     }
@@ -47,12 +47,12 @@ module default {
         required link player -> Player;
         required property elo -> float32;
         required property timestamp -> datetime;
-        property invalidated -> bool
+        property invalidated -> bool;
         link previous -> EloPoint;
         link next -> EloPoint;
     }
 
-    type Match {
+    type `Match` {
         required property foreignId -> int32 {
             readonly := true;
         }
@@ -62,7 +62,7 @@ module default {
         required property foreignId -> int32 {
             readonly := true;
         }
-        required link match -> Match;
+        required link `match` -> `Match`;
         required multi link blueTeam -> Player;
         required multi link orangeTeam -> Player;
         required property orangeScore -> int16;
