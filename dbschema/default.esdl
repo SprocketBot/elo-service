@@ -2,21 +2,32 @@ module default {
     type Game {
         required property foreignId -> int32 {
             readonly := true;
+            constraint exclusive;
         }
     }
 
     type Organization {
         required property foreignId -> int32 {
             readonly := true;
+            constraint exclusive;
         }
     }
     
     type SkillGroup {
         required property foreignId -> int32 {
             readonly := true;
+            constraint exclusive;
+        }
+        required link organization -> Organization {
+            readonly := true;
+        }
+        required link game -> Game {
+            readonly := true;
         }
         required property ordinal -> int16;
         required property startValues -> tuple<up: int32, down: int32>;
+
+        constraint exclusive on ((.organization, .game, .ordinal))
     }
 
     scalar type RankoutDirection extending enum<Up, Down>;
@@ -27,11 +38,14 @@ module default {
         property salary -> float32;
         property rankoutDirection -> RankoutDirection;
         property rankoutForced -> bool;
+
+        constraint exclusive on ((.skillGroup, .salary));
     }
 
     type Player {
         required property foreignId -> int32 {
             readonly := true;
+            constraint exclusive;
         }
         required link organization -> Organization {
             readonly := true;
@@ -55,12 +69,14 @@ module default {
     type `Match` {
         required property foreignId -> int32 {
             readonly := true;
+            constraint exclusive;
         }
     }
 
     type Round {
         required property foreignId -> int32 {
             readonly := true;
+            constraint exclusive;
         }
         required link `match` -> `Match`;
         required multi link blueTeam -> Player;
