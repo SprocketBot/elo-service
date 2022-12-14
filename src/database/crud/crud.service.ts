@@ -1,9 +1,6 @@
 import {Injectable, Logger} from "@nestjs/common";
 import {ConfigService} from "@nestjs/config";
-import {
-    DgraphClient, DgraphClientStub, Mutation, Operation, Response,
-    Txn, TxnOptions,
-} from "dgraph-js";
+import type {DgraphClient, DgraphClientStub, Mutation, Operation, Response, Txn, TxnOptions} from "dgraph-js";
 import dgraph from "dgraph-js";
 import {readFileSync} from "fs";
 
@@ -20,8 +17,7 @@ export class CrudService {
         if (config.get<boolean>("DGRAPH_CLOUD")) {
             this.clientStub = dgraph.clientStubFromCloudEndpoint(
                 process.env.DGRAPH_DATABASE_URL!,
-                readFileSync("./secret/dgraph-api-key.txt").toString()
-                    .trim(),
+                readFileSync("./secret/dgraph-api-key.txt").toString().trim(),
             );
         } else {
             this.clientStub = new dgraph.DgraphClientStub(
@@ -39,10 +35,12 @@ export class CrudService {
 
         const proxy = new Proxy(output, {
             apply(target: Txn, thisArg: any, args: any[]): unknown {
-                this.logger.log({
-                    target, thisArg, args,
-                });
-                
+                // this.logger.log({
+                //     target,
+                //     thisArg,
+                //     args,
+                // });
+
                 return target[thisArg.toString()](...args);
             },
         });
@@ -56,13 +54,15 @@ export class CrudService {
     }
 
     async mutation(txn: Txn, mutation: Mutation): Promise<Response> {
-        const inner = async (i: number = 0): Promise<Response> => {
+        const inner = async (i = 0): Promise<Response> => {
             try {
                 return await txn.mutate(mutation);
             } catch (e) {
                 if (e === dgraph.ERR_ABORTED) {
                     if (i < 5) {
-                        await new Promise<void>(r => { setTimeout(r, 500 * i) });
+                        await new Promise<void>(r => {
+                            setTimeout(r, 500 * i);
+                        });
                         return inner(i + 1);
                     }
                     throw new Error("Transaction failed 5 times");
