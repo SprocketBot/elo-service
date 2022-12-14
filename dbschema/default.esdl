@@ -53,6 +53,7 @@ module default {
         required link game -> Game {
             readonly := true;
         }
+        required link skillGroup -> SkillGroup;
         required property elo -> float32;
         required property salary -> float32;
     }

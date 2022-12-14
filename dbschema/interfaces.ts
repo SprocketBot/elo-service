@@ -71,6 +71,7 @@ export interface Player extends std.$Object {
   "salary": number;
   "game": Game;
   "organization": Organization;
+  "skillGroup": SkillGroup;
 }
 export interface PlayerStats extends std.$Object {
   "mvpr": number;

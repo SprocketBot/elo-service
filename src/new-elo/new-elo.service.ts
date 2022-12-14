@@ -14,7 +14,7 @@ export class NewEloService {
     async runTransaction<T>(func: (tx: Transaction) => Promise<T>): Promise<T> {
         return new Promise((resolve, reject) => {
             return this.client.transaction(async tx => {
-                func(tx).then(resolve).catch(reject);
+                await func(tx).then(resolve).catch(reject);
             });
         });
     }
@@ -70,25 +70,25 @@ export class NewEloService {
 
     async importPlayer(
         foreignId: number,
-        salary: number,
         gameForeignId: number,
         organizationForeignId: number,
+        skillGroupForeignId: number,
+        salary: number,
     ): Promise<string> {
+        const existingPlayer = await e.select(e.Player, () => ({filter_single: {foreignId}})).run(this.client);
+        if (existingPlayer) throw new Error(`Player foreignId=${foreignId} already exists`);
+
         const result = await this.runTransaction(async tx => {
             const sgBucketsQuery = e.select(e.SkillGroupBucket, sgb => ({
                 id: true,
                 salary: true,
                 minimum: true,
-                filter: e.op(
-                    e.op(sgb.skillGroup.game.foreignId, "=", gameForeignId),
-                    "and",
-                    e.op(sgb.skillGroup.organization.foreignId, "=", organizationForeignId),
-                ),
+                filter: e.op(sgb.skillGroup.foreignId, "=", skillGroupForeignId),
             }));
             const sgBucketsResult = await sgBucketsQuery.run(tx);
             if (!sgBucketsResult.length) throw new Error("Found no skill group buckets");
 
-            const buckets = sgBucketsResult.sort((a, b) => b.minimum - a.minimum);
+            const buckets = sgBucketsResult.sort((a, b) => a.minimum - b.minimum);
             const bucketIn = buckets.find(sgb => sgb.salary === salary);
             if (!bucketIn) throw new Error("Found no skill group bucket for salary");
 
@@ -97,18 +97,53 @@ export class NewEloService {
                 | undefined;
             const elo = bucketAbove ? (bucketIn.minimum + bucketAbove.minimum) / 2 : bucketIn.minimum;
 
-            const query = e.insert(e.Player, {
+            const playerQuery = e.insert(e.Player, {
                 foreignId: foreignId,
                 salary: salary,
                 game: e.select(e.Game, () => ({filter_single: {foreignId: gameForeignId}})),
                 organization: e.select(e.Organization, () => ({filter_single: {foreignId: organizationForeignId}})),
+                skillGroup: e.select(e.SkillGroup, () => ({filter_single: {foreignId: skillGroupForeignId}})),
                 elo: elo,
             });
-            const result = await query.run(tx);
+            const playerResult = await playerQuery.run(tx);
 
-            return result.id;
+            const eloQuery = e.insert(e.EloPoint, {
+                elo: elo,
+                timestamp: new Date(),
+                player: e.select(e.Player, () => ({filter_single: {id: playerResult.id}})),
+            });
+            await eloQuery.run(tx);
+
+            return playerResult.id;
         });
 
         return result;
+    }
+
+    async processSalaries(gameForeignId: number, organizationForeignId: number, _doRankouts: boolean): Promise<void> {
+        const game = await e
+            .select(e.Game, () => ({id: true, filter_single: {foreignId: gameForeignId}}))
+            .run(this.client);
+        const organization = await e
+            .select(e.Organization, () => ({id: true, filter_single: {foreignId: organizationForeignId}}))
+            .run(this.client);
+        if (!game || !organization) throw new Error("Unable to find game or organization");
+
+        const skillGroups = await e
+            .select(e.SkillGroup, sg => ({
+                players: e.select(e.Player, p => ({
+                    filter: e.op(p.skillGroup.id, "=", sg.id),
+                })),
+                filter: e.op(
+                    e.op(sg.game.id, "=", e.uuid(game.id)),
+                    "and",
+                    e.op(sg.organization.id, "=", e.uuid(organization.id)),
+                ),
+            }))
+            .run(this.client);
+
+        for (const sg of skillGroups) {
+            console.log(sg);
+        }
     }
 }
