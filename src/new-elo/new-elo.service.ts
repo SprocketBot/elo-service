@@ -1,11 +1,15 @@
 import {Injectable} from "@nestjs/common";
+import {sub} from "date-fns";
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports
 import type {Client} from "edgedb";
 import type {Transaction} from "edgedb/dist/transaction";
+import {now} from "lodash";
 
 import e from "../../dbschema/edgeql-js";
 import type {SkillGroupBucket} from "../../dbschema/interfaces";
 import {InjectClient} from "./edgedb-client.decorator";
+import {getBucketBySalaryElo, getSalaryElo} from "./elo-helpers";
+import type {PlayerSalaryPayload} from "./new-elo.types";
 
 @Injectable()
 export class NewEloService {
@@ -120,7 +124,119 @@ export class NewEloService {
         return result;
     }
 
-    async processSalaries(gameForeignId: number, organizationForeignId: number, _doRankouts: boolean): Promise<void> {
+    async salariesByPlayerId(playerId: string, doRankouts: boolean): Promise<PlayerSalaryPayload> {
+        const player = await e
+            .select(e.Player, () => ({
+                foreignId: true,
+                elo: true,
+                eloPoints: e.select(e.EloPoint, ep => ({
+                    elo: true,
+                    filter: e.op(
+                        e.op(e.op(ep.player.id, "=", e.uuid(playerId)), "and", e.op(ep.invalidated, "!=", true)),
+                        "and",
+                        e.op(ep.timestamp, ">=", sub(now(), {weeks: 2})),
+                    ),
+                })),
+                skillGroup: sg => ({
+                    id: true,
+                    ordinal: true,
+                    foreignId: true,
+                    game: {id: true},
+                    organization: {id: true},
+                    buckets: e.select(e.SkillGroupBucket, sgb => ({
+                        minimum: true,
+                        rankoutDirection: true,
+                        rankoutForced: true,
+                        salary: true,
+                        filter: e.op(sgb.skillGroup.id, "=", sg.id),
+                    })),
+                }),
+                filter_single: {id: playerId},
+            }))
+            .run(this.client);
+        if (!player) throw new Error("No player found");
+
+        const salaryElo = getSalaryElo(player.elo, player.eloPoints);
+        const bucket = getBucketBySalaryElo(salaryElo, player.skillGroup.buckets);
+        if (!bucket) throw new Error("Found no bucket for player");
+
+        if (doRankouts && bucket.rankoutDirection) {
+            const sgDelta = bucket.rankoutDirection === "Up" ? 1 : -1;
+            const nextSkillGroup = await e
+                .select(e.SkillGroup, sg => ({
+                    id: true,
+                    foreignId: true,
+                    startValues: true,
+                    buckets: e.select(e.SkillGroupBucket, sgb => ({
+                        minimum: true,
+                        rankoutDirection: true,
+                        rankoutForced: true,
+                        salary: true,
+                        filter: e.op(sgb.skillGroup.id, "=", sg.id),
+                    })),
+                    filter_single: {
+                        game: e.select(e.Game, () => ({filter_single: {id: e.uuid(player.skillGroup.game.id)}})),
+                        organization: e.select(e.Organization, () => ({
+                            filter_single: {id: e.uuid(player.skillGroup.organization.id)},
+                        })),
+                        ordinal: player.skillGroup.ordinal - sgDelta,
+                    },
+                }))
+                .run(this.client);
+            if (!nextSkillGroup) throw new Error("There is no skill group above current");
+            const rankoutBucket = getBucketBySalaryElo(nextSkillGroup.startValues.up, nextSkillGroup.buckets);
+            if (!rankoutBucket) throw new Error("No salary bucket");
+
+            // TODO: Save salary and skill group if forced
+
+            return {
+                playerId: player.foreignId,
+                salary: rankoutBucket.salary,
+                rankout: {
+                    skillGroupId: nextSkillGroup.foreignId,
+                    salary: rankoutBucket.salary,
+                    forced: bucket.rankoutForced ?? false,
+                },
+            };
+        } else {
+            return {
+                playerId: player.foreignId,
+                salary: bucket.salary,
+            };
+        }
+    }
+
+    async salariesBySkillGroupId(skillGroupId: string, doRankouts: boolean): Promise<PlayerSalaryPayload[]> {
+        const skillGroup = await e
+            .select(e.SkillGroup, sg => ({
+                players: e.select(e.Player, p => ({
+                    filter: e.op(p.skillGroup.id, "=", sg.id),
+                })),
+                filter_single: {id: skillGroupId},
+            }))
+            .run(this.client);
+        if (!skillGroup) throw new Error("No skill group found");
+
+        return this.salariesBySkillGroup(skillGroup, doRankouts);
+    }
+
+    async salariesBySkillGroup(
+        skillGroup: {players: Array<{id: string}>},
+        doRankouts: boolean,
+    ): Promise<PlayerSalaryPayload[]> {
+        const output: PlayerSalaryPayload[] = [];
+        for (const player of skillGroup.players) {
+            output.push(await this.salariesByPlayerId(player.id, doRankouts));
+        }
+
+        return output;
+    }
+
+    async salariesByGameAndOrganizationId(
+        gameForeignId: number,
+        organizationForeignId: number,
+        doRankouts: boolean,
+    ): Promise<PlayerSalaryPayload[]> {
         const game = await e
             .select(e.Game, () => ({id: true, filter_single: {foreignId: gameForeignId}}))
             .run(this.client);
@@ -142,8 +258,11 @@ export class NewEloService {
             }))
             .run(this.client);
 
+        const output: PlayerSalaryPayload[][] = [];
         for (const sg of skillGroups) {
-            console.log(sg);
+            output.push(await this.salariesBySkillGroup(sg, doRankouts));
         }
+
+        return output.reduce((p, c) => p.concat(c), []);
     }
 }

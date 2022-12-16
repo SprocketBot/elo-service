@@ -9,6 +9,6 @@ export class NewEloController {
     @Get()
     async test(): Promise<void> {
         // await this.eloService.importPlayer(10, 4, 1, 1);
-        await this.eloService.processSalaries(1, 1, true);
+        await this.eloService.salariesByGameAndOrganizationId(1, 1, true);
     }
 }

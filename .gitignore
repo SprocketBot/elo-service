@@ -5,3 +5,5 @@ dist
 dist/*
 secret/*
 dbschema/edgeql-js
+coverage/*
+reports/*
