@@ -227,9 +227,7 @@ export class DatabaseService {
         }
     }
 
-    async noMoreNullTimestamps(txn: Txn, id: number): Promise<void> {
-        this.logger.verbose(`Getting salary Elo for player ${id}`);
-
+    async noMoreNullTimestamps(txn: Txn): Promise<void> {
         try {
             const queryString = `{
               find_eloData(func: has(EloDatum.elo)) {

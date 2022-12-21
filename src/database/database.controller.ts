@@ -144,6 +144,13 @@ export class DatabaseController {
         return result;
     }
 
+    @Get("noMoreNulls")
+    async noMoreNulls(): Promise<void> {
+        const txn = this.crud.getTransaction();
+        await this.dbService.noMoreNullTimestamps(txn);
+        await txn.commit();
+    }
+
     @Post("morphSkillgroup")
     async morphSkillgroup(@Query('playerId') playerId, @Query('salary') salary, @Query('skillGroup') skillGroup): Promise<void> {
         console.log(JSON.stringify(salary));
