@@ -35,7 +35,7 @@ module default {
     type SkillGroupBucket {
         required link skillGroup -> SkillGroup;
         required property minimum -> int32;
-        required property salary -> float32;
+        property salary -> float32;
         property rankoutDirection -> RankoutDirection;
         property rankoutForced -> bool;
     }

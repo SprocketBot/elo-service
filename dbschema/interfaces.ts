@@ -102,7 +102,7 @@ export interface SkillGroupBucket extends std.$Object {
   "minimum": number;
   "rankoutDirection"?: RankoutDirection | null;
   "rankoutForced"?: boolean | null;
-  "salary": number;
+  "salary"?: number | null;
   "skillGroup": SkillGroup;
 }
 export namespace schema {

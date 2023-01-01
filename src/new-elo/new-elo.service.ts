@@ -87,7 +87,11 @@ export class NewEloService {
                 id: true,
                 salary: true,
                 minimum: true,
-                filter: e.op(sgb.skillGroup.foreignId, "=", skillGroupForeignId),
+                filter: e.op(
+                    e.op(sgb.skillGroup.foreignId, "=", skillGroupForeignId),
+                    "and",
+                    e.op(sgb.rankoutForced, "!=", true),
+                ),
             }));
             const sgBucketsResult = await sgBucketsQuery.run(tx);
             if (!sgBucketsResult.length) throw new Error("Found no skill group buckets");
@@ -127,6 +131,7 @@ export class NewEloService {
     async salariesByPlayerId(playerId: string, doRankouts: boolean): Promise<PlayerSalaryPayload> {
         const player = await e
             .select(e.Player, () => ({
+                id: true,
                 foreignId: true,
                 elo: true,
                 eloPoints: e.select(e.EloPoint, ep => ({
@@ -158,7 +163,8 @@ export class NewEloService {
 
         const salaryElo = getSalaryElo(player.elo, player.eloPoints);
         const bucket = getBucketBySalaryElo(salaryElo, player.skillGroup.buckets);
-        if (!bucket) throw new Error("Found no bucket for player");
+        const bucketWithSalary = getBucketBySalaryElo(salaryElo, player.skillGroup.buckets, true);
+        if (!bucket || !bucketWithSalary) throw new Error("Found no bucket for player");
 
         if (doRankouts && bucket.rankoutDirection) {
             const sgDelta = bucket.rankoutDirection === "Up" ? 1 : -1;
@@ -184,24 +190,50 @@ export class NewEloService {
                 }))
                 .run(this.client);
             if (!nextSkillGroup) throw new Error("There is no skill group above current");
-            const rankoutBucket = getBucketBySalaryElo(nextSkillGroup.startValues.up, nextSkillGroup.buckets);
+            const rankoutBucket = getBucketBySalaryElo(nextSkillGroup.startValues.up, nextSkillGroup.buckets, true);
             if (!rankoutBucket) throw new Error("No salary bucket");
 
-            // TODO: Save salary and skill group if forced
+            // TODO: Start a new chain
+
+            if (bucket.rankoutForced) {
+                e.update(e.Player, () => ({
+                    filter_single: {id: player.id},
+                    set: {
+                        salary: rankoutBucket.salary!,
+                        skillGroup: e.select(e.SkillGroup, () => ({
+                            filter_single: {id: nextSkillGroup.id},
+                        })),
+                    },
+                }));
+            } else {
+                e.update(e.Player, () => ({
+                    filter_single: {id: player.id},
+                    set: {
+                        salary: bucketWithSalary.salary!,
+                    },
+                }));
+            }
 
             return {
                 playerId: player.foreignId,
-                salary: rankoutBucket.salary,
+                salary: bucket.rankoutForced ? rankoutBucket.salary! : bucketWithSalary.salary!,
                 rankout: {
                     skillGroupId: nextSkillGroup.foreignId,
-                    salary: rankoutBucket.salary,
+                    salary: rankoutBucket.salary!,
                     forced: bucket.rankoutForced ?? false,
                 },
             };
         } else {
+            e.update(e.Player, () => ({
+                filter_single: {id: player.id},
+                set: {
+                    salary: bucketWithSalary.salary!,
+                },
+            }));
+
             return {
                 playerId: player.foreignId,
-                salary: bucket.salary,
+                salary: bucketWithSalary.salary!,
             };
         }
     }
