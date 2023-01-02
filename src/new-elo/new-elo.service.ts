@@ -159,6 +159,7 @@ export class NewEloService {
                 filter_single: {id: playerId},
             }))
             .run(this.client);
+
         if (!player) throw new Error("No player found");
 
         const salaryElo = getSalaryElo(player.elo, player.eloPoints);
@@ -190,7 +191,11 @@ export class NewEloService {
                 }))
                 .run(this.client);
             if (!nextSkillGroup) throw new Error("There is no skill group above current");
-            const rankoutBucket = getBucketBySalaryElo(nextSkillGroup.startValues.up, nextSkillGroup.buckets, true);
+            const rankoutBucket = getBucketBySalaryElo(
+                bucket.rankoutDirection === "Up" ? nextSkillGroup.startValues.up : nextSkillGroup.startValues.down,
+                nextSkillGroup.buckets,
+                true,
+            );
             if (!rankoutBucket) throw new Error("No salary bucket");
 
             // TODO: Start a new chain
@@ -236,6 +241,8 @@ export class NewEloService {
                 salary: bucketWithSalary.salary!,
             };
         }
+
+        // TODO: Only call update when salary actually needs to be updated
     }
 
     async salariesBySkillGroupId(skillGroupId: string, doRankouts: boolean): Promise<PlayerSalaryPayload[]> {
