@@ -2,7 +2,7 @@ name: Docker Image CI
 
 on:
   push:
-    branches: [ "main", "staging", "dev" ]
+    branches: [ "main", "staging", "dev", "feat/edgedb" ]
   pull_request:
     branches: [ "main" ]
 
@@ -27,9 +27,18 @@ jobs:
       run: echo "##[set-output name=branch;]$(echo ${GITHUB_REF#refs/heads/})"
       id: extract_branch
 
-    - name: Build And Push Image
+    - name: Build And Push Image (Service)
       uses: docker/build-push-action@v3
       with:
+        file: Dockerfile
         push: true
         tags: ${{secrets.docker_username}}/elo-service:${{ steps.extract_branch.outputs.branch }}
+        platforms: linux/amd64
+
+    - name: Build And Push Image (Database)
+      uses: docker/build-push-action@v3
+      with:
+        file: edgedb.Dockerfile
+        push: true
+        tags: ${{secrets.docker_username}}/elo-edgedb-with-schema:${{ steps.extract_branch.outputs.branch }}
         platforms: linux/amd64
