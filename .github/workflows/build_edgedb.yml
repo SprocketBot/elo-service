@@ -34,3 +34,8 @@ jobs:
         push: true
         tags: ${{secrets.docker_username}}/elo-edgedb-with-schema:${{ steps.extract_branch.outputs.branch }}
         platforms: linux/amd64
+
+    - name: Build Service
+      uses: ./.github/reusable_workflows/build_service
+      with:
+        branch: ${{steps.extract_branch.outputs.branch}}
