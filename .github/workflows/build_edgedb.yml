@@ -65,7 +65,7 @@ jobs:
         with:
           server-dsn: edgedb://localhost:5656
 
-      - run: edgedb migrate
+      - run: edgedb migrate --dsn edgedb://localhost:5656
 
       - name: Build And Push Image (Service)
         uses: docker/build-push-action@v3
