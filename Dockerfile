@@ -3,6 +3,7 @@ FROM $BASE_IMAGE AS app_image
 WORKDIR /app
 # This step looks stupid, but it copies from the source root to WORKDIR root
 COPY ./ ./
+COPY ./dbschema ./dbschema
 RUN find -maxdepth 2 -type d -not -path '*node_modules*'
 RUN mkdir /app/secret
 RUN touch /app/secret/dgraph-api-key.txt
