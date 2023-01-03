@@ -41,7 +41,7 @@ jobs:
     needs: build_edgedb
     services:
       edgedb:
-        image: ${{secrets.docker_username}}/elo-edgedb-with-schema:${{needs.build_edgedb.image_tag}}
+        image: "${{secrets.docker_username}}/elo-edgedb-with-schema:${{needs.build_edgedb.image_tag}}"
         ports:
           - 5656:5656
 
