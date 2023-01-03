@@ -9,6 +9,7 @@ RUN mkdir /app/secret
 RUN touch /app/secret/dgraph-api-key.txt
 RUN touch /app/secret/redis-password.txt
 RUN npm i --location=global @nestjs/cli && npm i
+RUN npm run gen
 RUN npm run build
 RUN npm run test
 ENTRYPOINT node /app/dist/main.js
