@@ -56,7 +56,7 @@ interface Player {
     foreignId: number;
     elo: number;
     eloPoints: Array<{elo: number}>;
-    skillGroup: typeof mockSkillGroups[keyof typeof mockSkillGroups];
+    skillGroup: SkillGroup;
 }
 
 export function getMockPlayer(
@@ -64,7 +64,7 @@ export function getMockPlayer(
     foreignId: number,
     elo: number,
     eloPoints: Array<{elo: number}>,
-    skillGroup: typeof mockSkillGroups[keyof typeof mockSkillGroups],
+    skillGroup: SkillGroup,
 ): Player {
     return {id, foreignId, elo, eloPoints, skillGroup};
 }

@@ -304,4 +304,13 @@ export class NewEloService {
 
         return output.reduce((p, c) => p.concat(c), []);
     }
+
+    async processMatch(foreignId: number, isScrim: boolean, gameModeCode: string): Promise<void> {}
+}
+
+export interface RoundTeam {}
+
+export interface Round {
+    foreignId: number;
+    createdAt: Date;
 }
