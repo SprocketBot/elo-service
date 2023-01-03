@@ -251,7 +251,7 @@ export class DatabaseService {
             for (const ed of results) {
                 if (!ed["timestamp"]) {
                     const mu = new dgraph.Mutation();
-                    mu.setSetNquads(`<${ed["uid"]}> <EloDatum.timestamp> "${new Date()}" .`);
+                    mu.setSetNquads(`<${ed["uid"]}> <EloDatum.timestamp> "${(new Date()).toISOString()}" .`);
                     await this.crud.mutation(txn, mu)
                 }
             }
