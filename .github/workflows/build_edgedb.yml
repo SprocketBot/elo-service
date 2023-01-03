@@ -83,8 +83,6 @@ jobs:
           push: true
           tags: ${{secrets.docker_username}}/elo-service:${{ steps.extract_branch.outputs.branch }}
           platforms: linux/amd64
-          network: host
-        env:
-          EDGEDB_DSN: "edgedb://localhost:5656"
-          EDGEDB_CLIENT_TLS_SECURITY: "insecure"
+          context: .
+
 
