@@ -65,7 +65,13 @@ jobs:
         with:
           server-dsn: edgedb://localhost:5656
 
-      - run: edgedb migrate --dsn edgedb://localhost:5656 --tls-security insecure
+      - name: Setup EdgeDB Local Instance
+        run: edgedb migrate --dsn edgedb://localhost:5656 --tls-security insecure
+
+      - name: Generate Client Libraries
+        run: npm run gen
+        env:
+          EDGEDB_DSN: "edgedb://localhost:5656"
 
       - name: Build And Push Image (Service)
         uses: docker/build-push-action@v3
