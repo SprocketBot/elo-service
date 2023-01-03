@@ -16,3 +16,18 @@ export const PlayerSalaryPayloadSchema = z.object({
 });
 
 export type PlayerSalaryPayload = z.infer<typeof PlayerSalaryPayloadSchema>;
+
+export const RoundPlayerSchema = z.object({
+    foreignId: z.number(),
+    mvpr: z.number(),
+});
+
+export const RoundSummarySchema = z.object({
+    foreignId: z.number(),
+    orangeScore: z.number(),
+    orangeTeam: z.array(RoundPlayerSchema),
+    blueScore: z.number(),
+    blueTeam: z.array(RoundPlayerSchema),
+});
+
+export type RoundSummary = z.infer<typeof RoundSummarySchema>;

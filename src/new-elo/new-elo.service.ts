@@ -3,13 +3,13 @@ import {sub} from "date-fns";
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports
 import type {Client} from "edgedb";
 import type {Transaction} from "edgedb/dist/transaction";
-import {now} from "lodash";
+import {meanBy, now, sumBy} from "lodash";
 
 import e from "../../dbschema/edgeql-js";
 import type {SkillGroupBucket} from "../../dbschema/interfaces";
 import {InjectClient} from "./edgedb-client.decorator";
-import {getBucketBySalaryElo, getSalaryElo} from "./elo-helpers";
-import type {PlayerSalaryPayload} from "./new-elo.types";
+import {getBucketBySalaryElo, getPlayerElo, getSalaryElo, getWinProbability} from "./elo-helpers";
+import type {PlayerSalaryPayload, RoundSummary} from "./new-elo.types";
 
 @Injectable()
 export class NewEloService {
@@ -305,12 +305,192 @@ export class NewEloService {
         return output.reduce((p, c) => p.concat(c), []);
     }
 
-    async processMatch(foreignId: number, isScrim: boolean, gameModeCode: string): Promise<void> {}
-}
+    async getEloByForeignId(foreignId: number, tx: Transaction): Promise<number> {
+        const player = await e
+            .select(e.Player, () => ({
+                elo: true,
+                filter_single: {foreignId},
+            }))
+            .run(tx);
+        if (!player) throw new Error("Player not found");
 
-export interface RoundTeam {}
+        return player.elo;
+    }
 
-export interface Round {
-    foreignId: number;
-    createdAt: Date;
+    async addEloPointByForeignId(foreignId: number, elo: number, tx: Transaction): Promise<string> {
+        const player = await e
+            .select(e.Player, p => ({
+                id: true,
+                elo: true,
+                eloPoints: e.select(e.EloPoint, ep => ({
+                    id: true,
+                    elo: true,
+                    next: {id: true},
+                    filter: e.op(e.op(ep.player.id, "=", p.id), "and", e.op(ep.invalidated, "!=", true)),
+                })),
+                filter_single: {foreignId},
+            }))
+            .run(tx);
+
+        if (!player) throw new Error("No player found");
+
+        await e
+            .update(e.Player, () => ({
+                filter_single: {id: e.uuid(player.id)},
+                set: {elo},
+            }))
+            .run(tx);
+
+        let lastPoint: {id: string} | undefined;
+        for (const point of player.eloPoints) {
+            if (!point.next) {
+                lastPoint = point;
+            }
+        }
+
+        if (lastPoint) {
+            const newPoint = await e
+                .insert(e.EloPoint, {
+                    player: e.select(e.Player, () => ({filter_single: {foreignId}})),
+                    elo: elo,
+                    timestamp: new Date(),
+                    previous: e.select(e.EloPoint, () => ({filter_single: {id: lastPoint!.id}})), // It exists, trust
+                })
+                .run(tx);
+
+            await e
+                .update(e.EloPoint, () => ({
+                    filter_single: {id: lastPoint!.id}, // It exists, trust
+                    set: {
+                        next: e.select(e.EloPoint, () => ({filter_single: {id: newPoint.id}})),
+                    },
+                }))
+                .run(tx);
+
+            return newPoint.id;
+        } else {
+            const newPoint = await e
+                .insert(e.EloPoint, {
+                    player: e.select(e.Player, () => ({filter_single: {foreignId}})),
+                    elo: elo,
+                    timestamp: new Date(),
+                })
+                .run(tx);
+
+            return newPoint.id;
+        }
+    }
+
+    async processRound(
+        isScrim: boolean,
+        teamSize: number,
+        matchId: string,
+        {foreignId, orangeScore, orangeTeam, blueScore, blueTeam}: RoundSummary,
+        tx: Transaction,
+    ): Promise<void> {
+        const orangeData = await Promise.all(
+            orangeTeam.map(async p => ({
+                foreignId: p.foreignId,
+                mvpr: p.foreignId,
+                elo: await this.getEloByForeignId(p.foreignId, tx),
+            })),
+        );
+        const blueData = await Promise.all(
+            blueTeam.map(async p => ({
+                foreignId: p.foreignId,
+                mvpr: p.foreignId,
+                elo: await this.getEloByForeignId(p.foreignId, tx),
+            })),
+        );
+
+        const orangeAverageElo = meanBy(orangeData, p => p.elo);
+        const blueAverageElo = meanBy(blueData, p => p.elo);
+        const orangeSumMvpr = sumBy(orangeData, p => p.mvpr);
+        const blueSumMvpr = sumBy(blueData, p => p.mvpr);
+        const orangeWinProbability = getWinProbability(orangeAverageElo, blueAverageElo);
+        const blueWinProbability = getWinProbability(blueAverageElo, orangeAverageElo);
+        const goalDiff = orangeScore - blueScore;
+
+        const eloIds: string[] = [];
+
+        for (const player of orangeData) {
+            eloIds.push(
+                await this.addEloPointByForeignId(
+                    player.foreignId,
+                    getPlayerElo(
+                        player.elo,
+                        goalDiff,
+                        teamSize,
+                        orangeSumMvpr,
+                        orangeWinProbability,
+                        orangeScore > blueScore,
+                        isScrim,
+                    ),
+                    tx,
+                ),
+            );
+        }
+
+        for (const player of blueData) {
+            eloIds.push(
+                await this.addEloPointByForeignId(
+                    player.foreignId,
+                    getPlayerElo(
+                        player.elo,
+                        goalDiff,
+                        teamSize,
+                        blueSumMvpr,
+                        blueWinProbability,
+                        blueScore > orangeScore,
+                        isScrim,
+                    ),
+                    tx,
+                ),
+            );
+        }
+
+        await e
+            .insert(e.Round, {
+                foreignId: foreignId,
+                match: e.select(e.Match, () => ({filter_single: {id: matchId}})),
+                orangeTeam: e.select(e.Player, p => ({
+                    filter: e.op(
+                        p.foreignId,
+                        "in",
+                        orangeTeam.map(plr => e.int32(plr.foreignId)),
+                    ),
+                })),
+                blueTeam: e.select(e.Player, p => ({
+                    filter: e.op(
+                        p.foreignId,
+                        "in",
+                        blueTeam.map(plr => e.int32(plr.foreignId)),
+                    ),
+                })),
+                orangeScore: orangeScore,
+                blueScore: blueScore,
+                eloPoints: e.select(e.EloPoint, ep => ({
+                    filter: e.op(
+                        ep.id,
+                        "in",
+                        eloIds.map(u => e.uuid(u)),
+                    ),
+                })),
+            })
+            .run(tx);
+    }
+
+    async processMatch(
+        foreignId: number,
+        isScrim: boolean,
+        teamSize: number,
+        rounds: RoundSummary[],
+        tx: Transaction,
+    ): Promise<void> {
+        const match = await e.insert(e.Match, {foreignId}).run(tx);
+
+        for (const round of rounds) {
+            await this.processRound(isScrim, teamSize, match.id, round, tx);
+        }
+    }
 }
