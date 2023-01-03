@@ -233,6 +233,39 @@ export class DatabaseService {
         }
     }
 
+    async noMoreNullTimestamps(txn: Txn): Promise<void> {
+        try {
+            const queryString = `{
+              find_eloData(func: has(EloDatum.elo)) {
+                  uid
+                  EloDatum.timestamp
+                  EloDatum.next
+                  EloDatum.previous
+                  EloDatum.elo
+                  EloDatum.invalidated
+              }}
+            `;
+            
+            const results = (await this.crud.query(txn, queryString)).getJson().find_eloData;
+
+            for (const ed of results) {
+                if (!ed["timestamp"]) {
+                    const mu = new dgraph.Mutation();
+                    mu.setSetNquads(`<${ed["uid"]}> <EloDatum.timestamp> "${new Date()}" .`);
+                    await this.crud.mutation(txn, mu)
+                }
+            }
+        } catch (e) {
+            this.logger.error(e);
+            this.logger.log(`noMoreNullTimestamps: Could not add timestamps to elo data.`);
+            if (e === dgraph.ERR_ABORTED) {
+                throw new Error("Unexpected Transaction Aborted! (Transaction should not have committed here)");
+            } else {
+                throw e;
+            }
+        }
+    }
+
     async getSalaryEloByPlayerId(txn: Txn, id: number): Promise<number> {
         this.logger.verbose(`Getting salary Elo for player ${id}`);
 
