@@ -38,7 +38,7 @@ jobs:
 
   build_service:
     runs-on: ubuntu-latest
-    needs: build-edgedb
+    needs: build_edgedb
     services:
       edgedb:
         image: ${{needs.build_edgedb.image_tag}}
