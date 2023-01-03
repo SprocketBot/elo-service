@@ -1,0 +1,23 @@
+name: Build Elo Service Container
+
+inputs:
+  branch:
+    required: true
+
+
+runs:
+  using: "composite"
+  services:
+    edgedb:
+      image: ${{secrets.docker_username}}/elo-edgedb-with-schema:${{ inputs.branch }}
+      ports:
+        - 5656:5656
+
+  steps:
+    - name: Build And Push Image (Service)
+      uses: docker/build-push-action@v3
+      with:
+        file: Dockerfile
+        push: true
+        tags: ${{secrets.docker_username}}/elo-service:${{ steps.extract_branch.outputs.branch }}
+        platforms: linux/amd64
