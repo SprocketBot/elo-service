@@ -454,27 +454,15 @@ export class NewEloService {
                 foreignId: foreignId,
                 match: e.select(e.Match, () => ({filter_single: {id: matchId}})),
                 orangeTeam: e.select(e.Player, p => ({
-                    filter: e.op(
-                        p.foreignId,
-                        "in",
-                        orangeTeam.map(plr => e.int32(plr.foreignId)),
-                    ),
+                    filter: e.op(p.foreignId, "in", e.set(...orangeTeam.map(plr => e.int32(plr.foreignId)))),
                 })),
                 blueTeam: e.select(e.Player, p => ({
-                    filter: e.op(
-                        p.foreignId,
-                        "in",
-                        blueTeam.map(plr => e.int32(plr.foreignId)),
-                    ),
+                    filter: e.op(p.foreignId, "in", e.set(...blueTeam.map(plr => e.int32(plr.foreignId)))),
                 })),
                 orangeScore: orangeScore,
                 blueScore: blueScore,
                 eloPoints: e.select(e.EloPoint, ep => ({
-                    filter: e.op(
-                        ep.id,
-                        "in",
-                        eloIds.map(u => e.uuid(u)),
-                    ),
+                    filter: e.op(ep.id, "in", e.set(...eloIds.map(u => e.uuid(u)))),
                 })),
             })
             .run(tx);
