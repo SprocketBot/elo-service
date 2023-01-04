@@ -1,18 +1,27 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { NewEloController } from './new-elo.controller';
+import type {TestingModule} from "@nestjs/testing";
+import {Test} from "@nestjs/testing";
 
-describe('NewEloController', () => {
-  let controller: NewEloController;
+import {NewEloController} from "./new-elo.controller";
+import {NewEloService} from "./new-elo.service";
 
-  beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      controllers: [NewEloController],
-    }).compile();
+describe("NewEloController", () => {
+    let controller: NewEloController;
 
-    controller = module.get<NewEloController>(NewEloController);
-  });
+    beforeEach(async () => {
+        const module: TestingModule = await Test.createTestingModule({
+            controllers: [NewEloController],
+        })
+            .useMocker(token => {
+                if (token === NewEloService) {
+                    return {};
+                }
+            })
+            .compile();
 
-  it('should be defined', () => {
-    expect(controller).toBeDefined();
-  });
+        controller = module.get<NewEloController>(NewEloController);
+    });
+
+    it("should be defined", () => {
+        expect(controller).toBeDefined();
+    });
 });
