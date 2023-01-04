@@ -73,4 +73,27 @@ export class EloConsumer {
             return [await this.eloService.salariesByPlayerForeignId(input.playerId, input.processRankouts)];
         }
     }
+
+    @Process(EloEndpoint.ProcessMatch)
+    async processMatch(job: Job): Promise<EloOutput<EloEndpoint.ProcessMatch>> {
+        const input = EloSchemas[EloEndpoint.ProcessMatch].input.parse(job.data);
+
+        await this.eloService.runTransaction(async tx => {
+            await this.eloService.processMatch(
+                input.matchId,
+                input.isScrim,
+                input.teamSize,
+                input.rounds.map(r => ({
+                    foreignId: r.roundId,
+                    orangeScore: r.orangeScore,
+                    orangeTeam: r.orangeTeam.map(t => ({foreignId: t.playerId, mvpr: t.mvpr})),
+                    blueScore: r.blueScore,
+                    blueTeam: r.blueTeam.map(t => ({foreignId: t.playerId, mvpr: t.mvpr})),
+                })),
+                tx,
+            );
+        });
+
+        return true;
+    }
 }

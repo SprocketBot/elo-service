@@ -9,7 +9,7 @@ import {meanBy, now, sumBy} from "lodash";
 import e from "../../dbschema/edgeql-js";
 import type {SkillGroupBucket} from "../../dbschema/interfaces";
 import {InjectClient} from "./edgedb-client.decorator";
-import type {RoundSummary} from "./elo.types";
+import type {ForeignRoundSummary} from "./elo.types";
 import {getBucketBySalaryElo, getPlayerElo, getSalaryElo, getWinProbability} from "./elo-helpers";
 
 @Injectable()
@@ -411,10 +411,10 @@ export class EloService {
     }
 
     async processRound(
+        matchId: string,
         isScrim: boolean,
         teamSize: number,
-        matchId: string,
-        {foreignId, orangeScore, orangeTeam, blueScore, blueTeam}: RoundSummary,
+        {foreignId, orangeScore, orangeTeam, blueScore, blueTeam}: ForeignRoundSummary,
         tx: Transaction,
     ): Promise<void> {
         const orangeData = await Promise.all(
@@ -501,13 +501,13 @@ export class EloService {
         foreignId: number,
         isScrim: boolean,
         teamSize: number,
-        rounds: RoundSummary[],
+        rounds: ForeignRoundSummary[],
         tx: Transaction,
     ): Promise<void> {
         const match = await e.insert(e.Match, {foreignId}).run(tx);
 
         for (const round of rounds) {
-            await this.processRound(isScrim, teamSize, match.id, round, tx);
+            await this.processRound(match.id, isScrim, teamSize, round, tx);
         }
     }
 }
