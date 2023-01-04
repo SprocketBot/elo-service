@@ -3,10 +3,10 @@ import type {TestingModule} from "@nestjs/testing";
 import {Test} from "@nestjs/testing";
 import type {Txn} from "dgraph-js";
 
+import type {ManualSkillGroupChange} from "../../../connector/elo-connector";
 import {CrudService} from "../database/crud/crud.service";
 import {DatabaseService} from "../database/database.service";
 import {MockDatabaseService} from "../database/mock.database.service";
-import type {ManualSkillGroupChange} from "../elo-connector";
 import {EloService} from "./elo.service";
 import {TestPayload1} from "./elo.test-data";
 import {SkillGroups} from "./elo.types";
@@ -50,8 +50,7 @@ describe("EloService", () => {
     });
 
     it("Win Probability Test 4", () => {
-
-        const generateElo = (): number => Math.floor((Math.random() * (1500)) + 500);
+        const generateElo = (): number => Math.floor(Math.random() * 1500 + 500);
 
         expect(service.probabilityOfWin(generateElo(), generateElo())).toBeLessThanOrEqual(1.0);
         expect(service.probabilityOfWin(generateElo(), generateElo())).toBeGreaterThanOrEqual(0.0);
@@ -110,13 +109,14 @@ describe("EloService", () => {
     });
 
     it("Process a whole series", async () => {
-        expect(await service.calcNewElosForRound(TestPayload1.gameStats[0], TestPayload1.gameMode, true, undefined as unknown as Txn)).toStrictEqual([
-            1506.5316455696202,
-            1505.4683544303798,
-            1494.75,
-            1493.25,
-
-        ]);
+        expect(
+            await service.calcNewElosForRound(
+                TestPayload1.gameStats[0],
+                TestPayload1.gameMode,
+                true,
+                undefined as unknown as Txn,
+            ),
+        ).toStrictEqual([1506.5316455696202, 1505.4683544303798, 1494.75, 1493.25]);
     });
 
     describe("processSeries", () => {
@@ -132,7 +132,9 @@ describe("EloService", () => {
 
     it("Manually change a player's skillGroup", async () => {
         const input: ManualSkillGroupChange = {
-            id: 1, skillGroup: SkillGroups.PREMIER, salary: 18.0,
+            id: 1,
+            skillGroup: SkillGroups.PREMIER,
+            salary: 18.0,
         };
         await service.changeSkillGroup(input);
     });

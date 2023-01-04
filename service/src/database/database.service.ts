@@ -7,18 +7,16 @@ import type {Txn} from "dgraph-js";
 import dgraph from "dgraph-js";
 import * as fs from "fs";
 
-import type {
-    Player, Round, SkillGroups,
-} from "../elo/elo.types";
-import type {RoundMetadata} from "../elo-connector";
-import {GameMode, TeamColor} from "../elo-connector";
+import type {RoundMetadata} from "../../../connector/elo-connector";
+import {GameMode, TeamColor} from "../../../connector/elo-connector";
+import type {Player, Round, SkillGroups} from "../elo/elo.types";
 import {CrudService} from "./crud/crud.service";
 
 @Injectable()
 export class DatabaseService {
     private readonly logger = new Logger(DatabaseService.name);
 
-    constructor(private readonly crud: CrudService) { }
+    constructor(private readonly crud: CrudService) {}
 
     async onApplicationBootstrap(): Promise<void> {
         const schemaBuffer = fs.readFileSync("./src/database/schema/Dgraph.schema.curlable");
@@ -177,8 +175,15 @@ export class DatabaseService {
         }
     }
 
-    async setSalaryAndModifySkillGroup(txn: Txn, playerId: number, newSalary: number, skillGroupDelta?: number | undefined): Promise<void> {
-        this.logger.verbose(`Saving player ${playerId} with new salary ${newSalary}, skill group change ${skillGroupDelta}`);
+    async setSalaryAndModifySkillGroup(
+        txn: Txn,
+        playerId: number,
+        newSalary: number,
+        skillGroupDelta?: number | undefined,
+    ): Promise<void> {
+        this.logger.verbose(
+            `Saving player ${playerId} with new salary ${newSalary}, skill group change ${skillGroupDelta}`,
+        );
 
         try {
             const player = await this.getPlayerById(txn, playerId);
@@ -188,7 +193,7 @@ export class DatabaseService {
             await this.crud.mutation(txn, mu);
 
             if (skillGroupDelta) {
-                const newSkillGroup = player["Player.skillGroup"] as number + skillGroupDelta;
+                const newSkillGroup = (player["Player.skillGroup"] as number) + skillGroupDelta;
                 const mu2 = new dgraph.Mutation();
                 mu2.setSetNquads(`<${player.uid}> <Player.skillGroup> "${newSkillGroup}" .`);
                 await this.crud.mutation(txn, mu2);
@@ -203,7 +208,12 @@ export class DatabaseService {
         }
     }
 
-    async setSalaryAndSkillGroup(txn: Txn, playerId: number, newSalary: number, skillGroup: SkillGroups): Promise<void> {
+    async setSalaryAndSkillGroup(
+        txn: Txn,
+        playerId: number,
+        newSalary: number,
+        skillGroup: SkillGroups,
+    ): Promise<void> {
         this.logger.verbose(`Saving player ${playerId} with new salary ${newSalary}, skill group ${skillGroup}`);
 
         try {
@@ -216,7 +226,9 @@ export class DatabaseService {
             const mu2 = new dgraph.Mutation();
             mu2.setSetNquads(`<${player.uid}> <Player.skillGroup> "${skillGroup as number}" .`);
             await this.crud.mutation(txn, mu2);
-            this.logger.verbose(`Successfully saved new salary ${newSalary} and skill group ${skillGroup} for player ${playerId}`);
+            this.logger.verbose(
+                `Successfully saved new salary ${newSalary} and skill group ${skillGroup} for player ${playerId}`,
+            );
         } catch (e) {
             this.logger.log("setSalaryAndSkillGroup: Could not set skill group and salary for player.");
             if (e === dgraph.ERR_ABORTED) {
@@ -245,23 +257,27 @@ export class DatabaseService {
                 }
               }}
             `;
-            
+
             const result = (await this.crud.query(txn, queryString)).getJson().find_salaryElo[0];
 
             const twoWeeksAgo: Date = new Date();
 
             twoWeeksAgo.setDate(twoWeeksAgo.getDate() - 14);
-            
-            const lastTwoWeeksElo = result["Player.elodata"].filter(e => {
-                const eloDate = new Date(e["EloDatum.timestamp"] as string);
-                return eloDate > twoWeeksAgo;
-            }).filter(e => !e["EloDatum.invalidated"])
+
+            const lastTwoWeeksElo = result["Player.elodata"]
+                .filter(e => {
+                    const eloDate = new Date(e["EloDatum.timestamp"] as string);
+                    return eloDate > twoWeeksAgo;
+                })
+                .filter(e => !e["EloDatum.invalidated"])
                 .map(e => e["EloDatum.elo"] as number)
                 .filter(e => new Date(e["EloDatum.timestamp"]) > twoWeeksAgo)
                 .filter(e => !Number.isNaN(e as number)) as number[];
 
-            const minElo = lastTwoWeeksElo.length !== 0 ? Math.min(...lastTwoWeeksElo) : result["Player.elo"] as number;
-            const maxElo = lastTwoWeeksElo.length !== 0 ? Math.max(...lastTwoWeeksElo) : result["Player.elo"] as number;
+            const minElo =
+                lastTwoWeeksElo.length !== 0 ? Math.min(...lastTwoWeeksElo) : (result["Player.elo"] as number);
+            const maxElo =
+                lastTwoWeeksElo.length !== 0 ? Math.max(...lastTwoWeeksElo) : (result["Player.elo"] as number);
             const nowElo = result["Player.elo"] as number;
 
             return (minElo + maxElo + nowElo) / 3.0;
@@ -318,7 +334,6 @@ export class DatabaseService {
                 throw e;
             }
         }
-
     }
 
     async getRoundFromEloData(txn: Txn, uid: string): Promise<number | undefined> {
@@ -354,7 +369,21 @@ export class DatabaseService {
         }
     }
 
-    async getRoundMetadataById(txn: Txn, roundId: number): Promise<{id: number; playedAt: string; orangeWon: boolean; scoreOrange: number; scoreBlue: number; blue: Array<{id: number; name: string; team: TeamColor; mvpr: number;}>; orange: Array<{id: number; name: string; team: TeamColor; mvpr: number;}>; uid: string; gameMode: GameMode; isScrim: boolean;}> {
+    async getRoundMetadataById(
+        txn: Txn,
+        roundId: number,
+    ): Promise<{
+        id: number;
+        playedAt: string;
+        orangeWon: boolean;
+        scoreOrange: number;
+        scoreBlue: number;
+        blue: Array<{id: number; name: string; team: TeamColor; mvpr: number}>;
+        orange: Array<{id: number; name: string; team: TeamColor; mvpr: number}>;
+        uid: string;
+        gameMode: GameMode;
+        isScrim: boolean;
+    }> {
         this.logger.verbose(`Getting Metadata for round ${roundId}`);
 
         try {
@@ -417,7 +446,7 @@ export class DatabaseService {
 
                     // then recurse
                     if (next) {
-                        await recurse(next as number);
+                        await recurse(next );
                     }
                 }
             }
@@ -490,9 +519,9 @@ export class DatabaseService {
                 "EloDatum.timestamp": string;
                 "EloDatum.elo": number;
                 "EloDatum.invalidated"?: boolean;
-                "EloDatum.previous"?: {uid: string;};
-                "EloDatum.next"?: {uid: string;};
-                "EloDatum.player": {uid: string; "Player.id": number;};
+                "EloDatum.previous"?: {uid: string};
+                "EloDatum.next"?: {uid: string};
+                "EloDatum.player": {uid: string; "Player.id": number};
             }>;
             return data.map(d => ({
                 uid: d.uid,
@@ -540,7 +569,6 @@ export class DatabaseService {
                 throw e;
             }
         }
-
     }
 
     async getRoundElo(txn: Txn): Promise<any> {
@@ -579,28 +607,29 @@ export class DatabaseService {
                     uid: string;
                     "EloDatum.timestamp": string;
                     "EloDatum.elo": number;
-                    "EloDatum.previous": {uid: string; "EloDatum.elo": number;};
-                    "EloDatum.next": {uid: string; "EloDatum.elo": number;};
+                    "EloDatum.previous": {uid: string; "EloDatum.elo": number};
+                    "EloDatum.next": {uid: string; "EloDatum.elo": number};
                     "EloDatum.invalidated"?: boolean;
-                    "EloDatum.player": {uid: string; "Player.id": number;};
+                    "EloDatum.player": {uid: string; "Player.id": number};
                 }>;
             }>;
-            
-            return data.flatMap(d => d["Round.elodata"].flatMap(elo => ({
-                roundUid: d.uid,
-                roundId: d["Round.id"],
-                eloUid: elo.uid,
-                timestamp: elo["EloDatum.timestamp"],
-                elo: elo["EloDatum.elo"],
-                previousUid: elo["EloDatum.previous"]?.uid,
-                previousElo: elo["EloDatum.previous"]?.["EloDatum.elo"],
-                nextUid: elo["EloDatum.next"]?.uid,
-                nextElo: elo["EloDatum.next"]?.["EloDatum.elo"],
-                invalidated: elo["EloDatum.invalidated"] ?? false,
-                playerUid: elo["EloDatum.player"].uid,
-                playerId: elo["EloDatum.player"]["Player.id"],
-            })));
 
+            return data.flatMap(d =>
+                d["Round.elodata"].flatMap(elo => ({
+                    roundUid: d.uid,
+                    roundId: d["Round.id"],
+                    eloUid: elo.uid,
+                    timestamp: elo["EloDatum.timestamp"],
+                    elo: elo["EloDatum.elo"],
+                    previousUid: elo["EloDatum.previous"].uid,
+                    previousElo: elo["EloDatum.previous"]["EloDatum.elo"],
+                    nextUid: elo["EloDatum.next"].uid,
+                    nextElo: elo["EloDatum.next"]["EloDatum.elo"],
+                    invalidated: elo["EloDatum.invalidated"] ?? false,
+                    playerUid: elo["EloDatum.player"].uid,
+                    playerId: elo["EloDatum.player"]["Player.id"],
+                })),
+            );
         } catch (e) {
             this.logger.error(e);
             this.logger.verbose("getRoundElo unsuccessful");
@@ -612,14 +641,31 @@ export class DatabaseService {
         }
     }
 
-    async saveRoundWithEloDatum(txn: Txn, gameStats: {id: number; orangeWon: boolean; scoreOrange: number; scoreBlue: number; blue: Array<{id: number; name: string; team: TeamColor; mvpr: number;}>; orange: Array<{id: number; name: string; team: TeamColor; mvpr: number;}>;}, uids: string[], gameMode: GameMode, isScrim: boolean): Promise<string> {
+    async saveRoundWithEloDatum(
+        txn: Txn,
+        gameStats: {
+            id: number;
+            orangeWon: boolean;
+            scoreOrange: number;
+            scoreBlue: number;
+            blue: Array<{id: number; name: string; team: TeamColor; mvpr: number}>;
+            orange: Array<{id: number; name: string; team: TeamColor; mvpr: number}>;
+        },
+        uids: string[],
+        gameMode: GameMode,
+        isScrim: boolean,
+    ): Promise<string> {
         this.logger.verbose(`Saving round stats for round ${gameStats.id}`);
 
         try {
             const uidsJsonObject = uids.map(uid => ({uid: uid}));
             const orangeJsonObject = gameStats.orange;
             const blueJsonObject = gameStats.blue;
-            this.logger.verbose(`Resulting JSON objects: ${JSON.stringify(uidsJsonObject)}, ${JSON.stringify(orangeJsonObject)}, ${JSON.stringify(blueJsonObject)}`);
+            this.logger.verbose(
+                `Resulting JSON objects: ${JSON.stringify(uidsJsonObject)}, ${JSON.stringify(
+                    orangeJsonObject,
+                )}, ${JSON.stringify(blueJsonObject)}`,
+            );
             const roundInput = {
                 "Round.id": gameStats.id,
                 "Round.timestamp": new Date(),
@@ -643,7 +689,6 @@ export class DatabaseService {
             mu.setSetJson(roundInput);
             const result = await this.crud.mutation(txn, mu);
             return result.getUidsMap().arr_[0][1] as string;
-
         } catch (e) {
             this.logger.error(e);
             this.logger.verbose("SaveRoundWithEloDatum unsuccessful");
@@ -655,7 +700,24 @@ export class DatabaseService {
         }
     }
 
-    async saveSeriesWithRounds(txn: Txn, seriesStats: {id: number; gameMode: GameMode; isScrim: boolean; numGames: number; gameStats: Array<{id: number; orangeWon: boolean; scoreOrange: number; scoreBlue: number; blue: Array<{id: number; name: string; team: TeamColor; mvpr: number;}>; orange: Array<{id: number; name: string; team: TeamColor; mvpr: number;}>;}>;}, uids: string[]): Promise<string> {
+    async saveSeriesWithRounds(
+        txn: Txn,
+        seriesStats: {
+            id: number;
+            gameMode: GameMode;
+            isScrim: boolean;
+            numGames: number;
+            gameStats: Array<{
+                id: number;
+                orangeWon: boolean;
+                scoreOrange: number;
+                scoreBlue: number;
+                blue: Array<{id: number; name: string; team: TeamColor; mvpr: number}>;
+                orange: Array<{id: number; name: string; team: TeamColor; mvpr: number}>;
+            }>;
+        },
+        uids: string[],
+    ): Promise<string> {
         this.logger.verbose(`Saving series ${seriesStats.id}`);
 
         try {
@@ -670,7 +732,6 @@ export class DatabaseService {
             mu.setSetJson(seriesInput);
             const result = await this.crud.mutation(txn, mu);
             return result.getUidsMap().arr_[0][1] as string;
-
         } catch (e) {
             this.logger.error(e);
             this.logger.verbose("SaveSeriesWithRounds unsuccessful");
@@ -682,13 +743,20 @@ export class DatabaseService {
         }
     }
 
-    async createNewPlayer(txn: Txn, id: number, name: string, salary: number, skillGroup: number, elo: number): Promise<string> {
+    async createNewPlayer(
+        txn: Txn,
+        id: number,
+        name: string,
+        salary: number,
+        skillGroup: number,
+        elo: number,
+    ): Promise<string> {
         this.logger.verbose(`Creating player ${id}`);
 
         try {
             // Create the new player object
             const player = {
-                "uid": "_:p1",
+                uid: "_:p1",
                 "Player.id": id,
                 "Player.name": name,
                 "Player.elo": elo,
@@ -711,7 +779,6 @@ export class DatabaseService {
             this.logger.warn(`Warning: Player ${id} already exists in EloDB`);
             await this.setSalaryAndSkillGroup(txn, id, salary, skillGroup);
             return existsPlayer;
-
         } catch (e) {
             this.logger.error(e);
             this.logger.verbose("CreateNewPlayer unsuccessful");
@@ -738,10 +805,10 @@ export class DatabaseService {
 
             // Create the new elo datum
             const ed = {
-                "uid": "_:ed1",
+                uid: "_:ed1",
                 "EloDatum.timestamp": timestamp ?? new Date(),
                 "EloDatum.elo": elo,
-                "EloDatum.player": {"uid": puid},
+                "EloDatum.player": {uid: puid},
             };
 
             // Send it to the DB
@@ -769,10 +836,10 @@ export class DatabaseService {
                 }
 
                 // Set that item's next field to the new datum
-                player["Player.elodata"][lastDatumIndex]["EloDatum.next"] = {"uid": eloObject.uid};
+                player["Player.elodata"][lastDatumIndex]["EloDatum.next"] = {uid: eloObject.uid};
 
                 // And set the new datum's previous field to that item
-                eloObject["EloDatum.previous"] = {"uid": elos[lastDatumIndex].uid};
+                eloObject["EloDatum.previous"] = {uid: elos[lastDatumIndex].uid};
             } else {
                 player["Player.elodata"] = [eloObject];
             }
@@ -812,10 +879,10 @@ export class DatabaseService {
 
             // Create the new elo datum
             const ed = {
-                "uid": "_:ed1",
+                uid: "_:ed1",
                 "EloDatum.timestamp": new Date(),
                 "EloDatum.elo": elo,
-                "EloDatum.player": {"uid": puid},
+                "EloDatum.player": {uid: puid},
             };
 
             // Send it to the DB
@@ -850,7 +917,7 @@ export class DatabaseService {
             await this.crud.mutation(txn, mu2);
 
             return eloObject.uid;
-        }  catch (e) {
+        } catch (e) {
             this.logger.error(e);
             this.logger.verbose("StartNewEloChain unsuccessful.");
             this.logger.verbose(`Attempted to save ${elo} for player id ${id}`);
@@ -890,7 +957,7 @@ export class DatabaseService {
             const data = postMutation.getJson().data[0];
             const nextUid = data["EloDatum.next"];
 
-            if(!nextUid) {
+            if (!nextUid) {
                 if (data["player"] && data["player"][0]) {
                     const puid = data["player"][0]["uid"];
                     const mu2 = new dgraph.Mutation();
@@ -899,7 +966,7 @@ export class DatabaseService {
                     await this.crud.mutation(txn, mu2);
                 }
             }
-        }  catch (e) {
+        } catch (e) {
             this.logger.error(e);
             this.logger.verbose("setEloByUid: Elo datum change unsuccessful");
             this.logger.verbose(`Attempted to save ${elo} for uid ${uid}`);
@@ -928,7 +995,6 @@ export class DatabaseService {
                 throw e;
             }
         }
- 
     }
 
     async invalidateEloByUid(txn: Txn, uid: string): Promise<void> {

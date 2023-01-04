@@ -1,31 +1,30 @@
 import {InjectQueue} from "@nestjs/bull";
-import {Injectable, Logger} from "@nestjs/common";
+import {Injectable} from "@nestjs/common";
 import type {JobId} from "bull";
 import {Queue} from "bull";
 
-import type {
-    EloEndpoint, EloInput, EloOutput, JobListenerPayload,
-} from "./elo-connector.types";
-import {
-    EloBullQueue,
-} from "./elo-connector.types";
+import type {EloEndpoint, EloInput, EloOutput, JobListenerPayload} from "./connector.types";
+import {EloBullQueue} from "./connector.types";
 
 @Injectable()
-export class EloConnectorService {
-    private readonly logger = new Logger(EloConnectorService.name);
-
+export class ConnectorService {
     private listeners = new Map<JobId, JobListenerPayload>();
 
     constructor(@InjectQueue(EloBullQueue) private eloQueue: Queue) {}
 
     async createJob<E extends EloEndpoint>(endpoint: EloEndpoint, data: EloInput<E>): Promise<EloOutput<E>> {
         return new Promise((resolve, reject) => {
-            this.eloQueue.add(endpoint, data)
+            this.eloQueue
+                .add(endpoint, data)
                 .then(job => {
                     this.listeners.set(job.id, {
                         endpoint: endpoint,
-                        success: async (d: EloOutput<E>): Promise<void> => { resolve(d) },
-                        failure: async (e: Error): Promise<void> => { reject(e) },
+                        success: async (d: EloOutput<E>): Promise<void> => {
+                            resolve(d);
+                        },
+                        failure: async (e: Error): Promise<void> => {
+                            reject(e);
+                        },
                     });
                 })
                 .catch(reject);

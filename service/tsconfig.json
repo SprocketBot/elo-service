@@ -20,5 +20,5 @@
         "strictPropertyInitialization": false,
         "esModuleInterop": true
     },
-    "include": ["src/**/*", "src/*", "dbschema/*"]
+    "include": ["src/**/*", "src/*", "dbschema/*", "connector/elo-connector"]
 }

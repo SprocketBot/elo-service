@@ -3,21 +3,16 @@ import {Logger} from "@nestjs/common";
 import {Job} from "bull";
 import {ERR_ABORTED} from "dgraph-js";
 
+import type {EloOutput} from "../../../connector/elo-connector";
+import {EloBullQueue, EloEndpoint, EloSchemas} from "../../../connector/elo-connector";
 import {CrudService} from "../database/crud/crud.service";
-import type {EloOutput} from "../elo-connector";
-import {
-    EloBullQueue, EloEndpoint, EloSchemas,
-} from "../elo-connector";
 import {EloService} from "./elo.service";
 
 @Processor(EloBullQueue)
 export class EloConsumer {
     private readonly logger = new Logger(EloConsumer.name);
 
-    constructor(
-        private readonly eloService: EloService,
-        private readonly crudService: CrudService,
-    ) {}
+    constructor(private readonly eloService: EloService, private readonly crudService: CrudService) {}
 
     @Process(EloEndpoint.CalculateSalaries)
     async runSalaries(job: Job): Promise<EloOutput<EloEndpoint.CalculateSalaries>> {
@@ -32,7 +27,7 @@ export class EloConsumer {
         const input = EloSchemas[EloEndpoint.CalculateEloForMatch].input.parse(job.data);
         this.logger.verbose(`Processing series with data: ${JSON.stringify(input)}`);
 
-        const runJob = async (i: number = 0): Promise<void> => {
+        const runJob = async (i = 0): Promise<void> => {
             try {
                 const txn = this.crudService.getTransaction();
                 await this.eloService.processSeries(input, txn);
@@ -40,7 +35,9 @@ export class EloConsumer {
             } catch (e) {
                 if (e === ERR_ABORTED) {
                     if (i < 5) {
-                        await new Promise<void>(r => { setTimeout(r, 500 * i) });
+                        await new Promise<void>(r => {
+                            setTimeout(r, 500 * i);
+                        });
                         return runJob(i + 1);
                     }
                     throw new Error("Transaction failed 5 times");
@@ -89,7 +86,7 @@ export class EloConsumer {
     async changeSkillGroup(job: Job): Promise<EloOutput<EloEndpoint.SGChange>> {
         const input = EloSchemas[EloEndpoint.SGChange].input.parse(job.data);
         this.logger.verbose(`Changing skill group for player. Inputs: ${JSON.stringify(input)}`);
-        
+
         await this.eloService.changeSkillGroup(input);
         return {};
     }

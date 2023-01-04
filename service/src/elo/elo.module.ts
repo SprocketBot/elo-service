@@ -3,10 +3,10 @@ import {BullModule} from "@nestjs/bull";
 import {Logger, Module} from "@nestjs/common";
 import {ConfigModule, ConfigService} from "@nestjs/config";
 import {readFileSync} from "fs";
-import { CrudService } from "../database/crud/crud.service";
 
+import {EloConnectorModule} from "../../../connector/elo-connector/elo-connector.module";
+import {CrudService} from "../database/crud/crud.service";
 import {DatabaseModule} from "../database/database.module";
-import {EloConnectorModule} from "../elo-connector/elo-connector.module";
 import {EloConsumer} from "./elo.consumer";
 import {EloService} from "./elo.service";
 
@@ -22,9 +22,9 @@ import {EloService} from "./elo.service";
                         port: parseInt(configService.get<string>("REDIS_PORT") ?? "6379"),
                         tls: configService.get<boolean>("REDIS_SECURE")
                             ? {
-                                    host: configService.get<string>("REDIS_HOST"),
-                                    servername: configService.get<string>("REDIS_HOST"),
-                                }
+                                  host: configService.get<string>("REDIS_HOST"),
+                                  servername: configService.get<string>("REDIS_HOST"),
+                              }
                             : undefined,
                         keyPrefix: `${configService.get<string>("REDIS_PREFIX")}:bull`,
                     },
@@ -36,8 +36,7 @@ import {EloService} from "./elo.service";
                     ...settings,
                     redis: {
                         ...settings.redis,
-                        password: readFileSync("./secret/redis-password.txt").toString()
-                            .trim(),
+                        password: readFileSync("./secret/redis-password.txt").toString().trim(),
                     },
                 };
             },
@@ -46,10 +45,6 @@ import {EloService} from "./elo.service";
         BullModule.registerQueue({name: "elo"}),
         EloConnectorModule,
     ],
-    providers: [
-        EloService,
-        EloConsumer,
-        CrudService,
-    ],
+    providers: [EloService, EloConsumer, CrudService],
 })
 export class EloModule {}

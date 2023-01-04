@@ -1,17 +1,15 @@
-import {
-    OnGlobalQueueCompleted, OnGlobalQueueFailed, Processor,
-} from "@nestjs/bull";
+import {OnGlobalQueueCompleted, OnGlobalQueueFailed, Processor} from "@nestjs/bull";
 import {Logger} from "@nestjs/common";
 import {JobId} from "bull";
 
-import {EloConnectorService} from "./elo-connector.service";
-import {EloBullQueue, EloSchemas} from "./elo-connector.types";
+import {ConnectorService} from "./connector.service";
+import {EloBullQueue, EloSchemas} from "./connector.types";
 
 @Processor(EloBullQueue)
-export class EloConnectorConsumer {
-    private readonly logger = new Logger(EloConnectorConsumer.name);
+export class ConnectorConsumer {
+    private readonly logger = new Logger(ConnectorConsumer.name);
 
-    constructor(private readonly eloConnectorService: EloConnectorService) {}
+    constructor(private readonly eloConnectorService: ConnectorService) {}
 
     @OnGlobalQueueCompleted()
     async onCompleted(job: JobId, result: string): Promise<void> {
