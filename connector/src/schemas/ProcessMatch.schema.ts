@@ -5,6 +5,8 @@ export const RoundPlayerSchema = z.object({
     mvpr: z.number(),
 });
 
+export type RoundPlayer = z.infer<typeof RoundPlayerSchema>;
+
 export const RoundSummarySchema = z.object({
     roundId: z.number(),
     orangeScore: z.number(),

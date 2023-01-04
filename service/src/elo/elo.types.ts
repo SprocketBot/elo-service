@@ -1,12 +1,9 @@
-export interface ForeignRoundPlayer {
-    foreignId: number;
-    mvpr: number;
-}
+import type {RoundPlayer, RoundSummary} from "@sprocketbot/elo-connector";
 
-export interface ForeignRoundSummary {
+export type ForeignRoundPlayer = Omit<RoundPlayer, "playerId"> & {foreignId: number};
+
+export type ForeignRoundSummary = Omit<RoundSummary, "roundId" | "orangeTeam" | "blueTeam"> & {
     foreignId: number;
-    orangeScore: number;
     orangeTeam: ForeignRoundPlayer[];
-    blueScore: number;
     blueTeam: ForeignRoundPlayer[];
-}
+};
