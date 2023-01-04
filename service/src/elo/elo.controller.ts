@@ -1,10 +1,10 @@
 import {Controller, Get} from "@nestjs/common";
 
-import {NewEloService} from "./new-elo.service";
+import {EloService} from "./elo.service";
 
 @Controller("new-elo")
-export class NewEloController {
-    constructor(private readonly eloService: NewEloService) {}
+export class EloController {
+    constructor(private readonly eloService: EloService) {}
 
     @Get()
     async test(): Promise<void> {

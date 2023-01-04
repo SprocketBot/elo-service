@@ -18,7 +18,11 @@
         "strictNullChecks": true,
         "strict": true,
         "strictPropertyInitialization": false,
-        "esModuleInterop": true
+        "esModuleInterop": true,
+        "paths": {
+            "$util": ["src/util"],
+            "$util/*": ["src/util/*"]
+        }
     },
-    "include": ["src/**/*", "src/*", "dbschema/*", "connector/elo-connector"]
+    "include": ["src/**/*", "src/*", "dbschema/*"]
 }

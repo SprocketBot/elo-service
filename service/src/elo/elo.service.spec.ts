@@ -1,141 +1,245 @@
-import {ConfigService} from "@nestjs/config";
 import type {TestingModule} from "@nestjs/testing";
 import {Test} from "@nestjs/testing";
-import type {Txn} from "dgraph-js";
+// eslint-disable-next-line @typescript-eslint/consistent-type-imports
+import createClient, {Client} from "edgedb";
 
-import type {ManualSkillGroupChange} from "../../../connector/elo-connector";
-import {CrudService} from "../database/crud/crud.service";
-import {DatabaseService} from "../database/database.service";
-import {MockDatabaseService} from "../database/mock.database.service";
+import e from "../../dbschema/edgeql-js";
 import {EloService} from "./elo.service";
-import {TestPayload1} from "./elo.test-data";
-import {SkillGroups} from "./elo.types";
+import {mockPlayerFactories, mockSkillGroups} from "./elo.service.spec.helpers";
+import type {PlayerSalaryPayload} from "./elo.types";
+import {EdgeDBClient} from "./elo.types";
 
-describe("EloService", () => {
+describe("NewEloService", () => {
     let service: EloService;
+    let select: jest.SpyInstance;
+    let update: jest.SpyInstance;
 
     beforeEach(async () => {
         const module: TestingModule = await Test.createTestingModule({
             providers: [
-                EloService,
                 {
-                    provide: DatabaseService,
-                    useClass: MockDatabaseService,
+                    provide: EdgeDBClient,
+                    useFactory: async (): Promise<Client> => {
+                        return createClient();
+                    },
                 },
-                CrudService,
-                ConfigService,
+                EloService,
             ],
         }).compile();
 
+        select = jest.spyOn(e, "select");
+        update = jest.spyOn(e, "update");
+
         service = module.get<EloService>(EloService);
-        const crud = module.get<CrudService>(CrudService);
     });
 
-    // TODO: Figure out how to mock Bull for EloService
+    describe("Salaries by Player Id", () => {
+        describe("Rankouts Disabled", () => {
+            it("Salary=5, No RO", async () => {
+                const player = mockPlayerFactories.hyper(
+                    869,
+                    [{elo: 800}, {elo: 900}, {elo: 1000}],
+                    mockSkillGroups.champion,
+                );
 
-    it("should be defined", () => {
-        expect(service).toBeDefined();
-    });
+                select.mockImplementationOnce(() => ({
+                    run: jest.fn().mockImplementationOnce(() => player),
+                }));
 
-    it("Win Probabilty Test 1", () => {
-        expect(service.probabilityOfWin(1500, 1500)).toBe(0.5);
-    });
+                const actual = await service.salariesByPlayerId(player.id, false);
+                const expected: PlayerSalaryPayload = {
+                    playerId: 69,
+                    salary: 5,
+                };
 
-    it("Win Probability Test 2", () => {
-        expect(service.probabilityOfWin(1500, 1200)).toBe(0.8490204427886767);
-    });
+                expect(actual).toStrictEqual(expected);
+            });
 
-    it("Win Probability Test 3", () => {
-        expect(service.probabilityOfWin(1200, 1500)).toBe(0.15097955721132328);
-    });
+            it("Salary=5, No RO", async () => {
+                const player = mockPlayerFactories.hyper(1180, [{elo: 1169}, {elo: 1242}], mockSkillGroups.champion);
 
-    it("Win Probability Test 4", () => {
-        const generateElo = (): number => Math.floor(Math.random() * 1500 + 500);
+                select.mockImplementationOnce(() => ({
+                    run: jest.fn().mockImplementationOnce(() => player),
+                }));
 
-        expect(service.probabilityOfWin(generateElo(), generateElo())).toBeLessThanOrEqual(1.0);
-        expect(service.probabilityOfWin(generateElo(), generateElo())).toBeGreaterThanOrEqual(0.0);
-    });
+                const actual = await service.salariesByPlayerId(player.id, false);
+                const expected: PlayerSalaryPayload = {
+                    playerId: 69,
+                    salary: 5,
+                };
 
-    it("kFactors Test 1", () => {
-        expect(service.getKFactors(false)).toBe(12);
-    });
+                expect(actual).toStrictEqual(expected);
+            });
 
-    it("kFactors Test 2", () => {
-        expect(service.getKFactors(true)).toBe(6);
-    });
+            it("Salary=6, No RO", async () => {
+                const player = mockPlayerFactories.hyper(1190, [{elo: 1169}, {elo: 1242}], mockSkillGroups.champion);
 
-    it("fGD Test 1", () => {
-        expect(service.fGD(0)).toStrictEqual(0.0);
-    });
+                select.mockImplementationOnce(() => ({
+                    run: jest.fn().mockImplementationOnce(() => player),
+                }));
 
-    it("fGD Test 2", () => {
-        expect(service.fGD(1)).toStrictEqual(1.0);
-    });
+                const actual = await service.salariesByPlayerId(player.id, false);
+                const expected: PlayerSalaryPayload = {
+                    playerId: 69,
+                    salary: 6,
+                };
 
-    it("fGD Test 3", () => {
-        expect(service.fGD(3)).toStrictEqual(1.4771212547196624);
-    });
+                expect(actual).toStrictEqual(expected);
+            });
 
-    it("Elo Calc Test 1", () => {
-        const payload = {
-            oldElo: 1200.0,
-            goalDiff: 2,
-            numPlayers: 3,
-            mvpr: 0.4,
-            winProb: 0.45,
-            isWin: true,
-            isScrim: false,
-        };
+            it("Salary=8, No RO", async () => {
+                const player = mockPlayerFactories.hyper(1869, [{elo: 1800}, {elo: 1900}], mockSkillGroups.champion);
 
-        expect(service.newPlayerElo(payload)).toBe(1227.4777535084233);
-    });
+                select.mockImplementationOnce(() => ({
+                    run: jest.fn().mockImplementationOnce(() => player),
+                }));
 
-    it("Elo Calc Test 2", () => {
-        const payload = {
-            oldElo: 1200.0,
-            goalDiff: 2,
-            numPlayers: 3,
-            mvpr: 0.25,
-            winProb: 0.45,
-            isWin: false,
-            isScrim: true,
-        };
+                const actual = await service.salariesByPlayerId(player.id, false);
+                const expected: PlayerSalaryPayload = {
+                    playerId: 69,
+                    salary: 8,
+                };
 
-        expect(service.newPlayerElo(payload)).toBe(1188.5834617880485);
-    });
+                expect(actual).toStrictEqual(expected);
+            });
 
-    it("Run salaries", () => {
-        expect(service.processSalaries(true)).toBeDefined();
-    });
+            it("Salary=8, No RO", async () => {
+                const player = mockPlayerFactories.hyper(1969, [{elo: 1963}, {elo: 2069}], mockSkillGroups.champion);
 
-    it("Process a whole series", async () => {
-        expect(
-            await service.calcNewElosForRound(
-                TestPayload1.gameStats[0],
-                TestPayload1.gameMode,
-                true,
-                undefined as unknown as Txn,
-            ),
-        ).toStrictEqual([1506.5316455696202, 1505.4683544303798, 1494.75, 1493.25]);
-    });
+                select.mockImplementationOnce(() => ({
+                    run: jest.fn().mockImplementationOnce(() => player),
+                }));
 
-    describe("processSeries", () => {
-        it("Should be able to process a whole series without errors", async () => {
-            expect(await service.processSeries(TestPayload1, undefined as unknown as Txn)).toBe("0");
+                const actual = await service.salariesByPlayerId(player.id, false);
+                const expected: PlayerSalaryPayload = {
+                    playerId: 69,
+                    salary: 8,
+                };
+
+                expect(actual).toStrictEqual(expected);
+            });
         });
-        it("Should get correct values for each round in a scrim", async () => {
-            const calcNewElosForRound = jest.spyOn(service, "calcNewElosForRound");
 
-            await service.processSeries(TestPayload1, undefined as unknown as Txn);
+        describe("Rankouts Enabled", () => {
+            it("Salary=5, Forced RO", async () => {
+                const player = mockPlayerFactories.hyper(
+                    869,
+                    [{elo: 800}, {elo: 900}, {elo: 1000}],
+                    mockSkillGroups.champion,
+                );
+
+                select.mockImplementationOnce(() => ({
+                    run: jest.fn().mockImplementationOnce(() => player),
+                }));
+
+                select.mockImplementationOnce(() => ({
+                    run: jest.fn().mockImplementationOnce(() => mockSkillGroups.academy),
+                }));
+
+                const actual = await service.salariesByPlayerId(player.id, true);
+                const expected: PlayerSalaryPayload = {
+                    playerId: 69,
+                    salary: 4,
+                    rankout: {
+                        salary: 4,
+                        skillGroupId: 4,
+                        forced: true,
+                    },
+                };
+
+                expect(actual).toStrictEqual(expected);
+            });
+
+            it("Salary=5, Optional RO", async () => {
+                const player = mockPlayerFactories.hyper(1180, [{elo: 1169}, {elo: 1242}], mockSkillGroups.champion);
+
+                select.mockImplementationOnce(() => ({
+                    run: jest.fn().mockImplementationOnce(() => player),
+                }));
+
+                select.mockImplementationOnce(() => ({
+                    run: jest.fn().mockImplementationOnce(() => mockSkillGroups.academy),
+                }));
+
+                const actual = await service.salariesByPlayerId(player.id, true);
+                const expected: PlayerSalaryPayload = {
+                    playerId: 69,
+                    salary: 5,
+                    rankout: {
+                        salary: 4,
+                        skillGroupId: 4,
+                        forced: false,
+                    },
+                };
+
+                expect(actual).toStrictEqual(expected);
+            });
+
+            it("Salary=6, No RO", async () => {
+                const player = mockPlayerFactories.hyper(1190, [{elo: 1169}, {elo: 1242}], mockSkillGroups.champion);
+
+                select.mockImplementationOnce(() => ({
+                    run: jest.fn().mockImplementationOnce(() => player),
+                }));
+
+                const actual = await service.salariesByPlayerId(player.id, true);
+                const expected: PlayerSalaryPayload = {
+                    playerId: 69,
+                    salary: 6,
+                };
+
+                expect(actual).toStrictEqual(expected);
+            });
+
+            it("Salary=8, Optional RO", async () => {
+                const player = mockPlayerFactories.hyper(1869, [{elo: 1800}, {elo: 1900}], mockSkillGroups.champion);
+
+                select.mockImplementationOnce(() => ({
+                    run: jest.fn().mockImplementationOnce(() => player),
+                }));
+
+                select.mockImplementationOnce(() => ({
+                    run: jest.fn().mockImplementationOnce(() => mockSkillGroups.master),
+                }));
+
+                const actual = await service.salariesByPlayerId(player.id, true);
+                const expected: PlayerSalaryPayload = {
+                    playerId: 69,
+                    salary: 8,
+                    rankout: {
+                        salary: 9,
+                        skillGroupId: 2,
+                        forced: false,
+                    },
+                };
+
+                expect(actual).toStrictEqual(expected);
+            });
+
+            it("Salary=8, Forced RO", async () => {
+                const player = mockPlayerFactories.hyper(1969, [{elo: 1963}, {elo: 2069}], mockSkillGroups.champion);
+
+                select.mockImplementationOnce(() => ({
+                    run: jest.fn().mockImplementationOnce(() => player),
+                }));
+
+                select.mockImplementationOnce(() => ({
+                    run: jest.fn().mockImplementationOnce(() => mockSkillGroups.master),
+                }));
+
+                const actual = await service.salariesByPlayerId(player.id, true);
+                const expected: PlayerSalaryPayload = {
+                    playerId: 69,
+                    salary: 9,
+                    rankout: {
+                        salary: 9,
+                        skillGroupId: 2,
+                        forced: true,
+                    },
+                };
+
+                expect(actual).toStrictEqual(expected);
+            });
         });
-    });
-
-    it("Manually change a player's skillGroup", async () => {
-        const input: ManualSkillGroupChange = {
-            id: 1,
-            skillGroup: SkillGroups.PREMIER,
-            salary: 18.0,
-        };
-        await service.changeSkillGroup(input);
     });
 });

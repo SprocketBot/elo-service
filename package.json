@@ -33,6 +33,7 @@
         "eslint-config-prettier": "^8.5.0",
         "eslint-plugin-simple-import-sort": "^8.0.0",
         "husky": "^8.0.1",
-        "prettier": "^2.7.1"
+        "prettier": "^2.7.1",
+        "source-map-support": "^0.5.21"
     }
 }

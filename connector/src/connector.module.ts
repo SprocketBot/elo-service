@@ -6,16 +6,18 @@ import {ConnectorConsumer} from "./connector.consumer";
 import {ConnectorService} from "./connector.service";
 import {EloBullQueue} from "./connector.types";
 
+export interface ConnectorModuleOptions {
+    redis: {
+        host: string;
+        port: number;
+        password: string;
+    };
+    prefix: string;
+}
+
 @Module({})
 export class ConnectorModule {
-    static forRoot(options: {
-        redis: {
-            host: string;
-            port: number;
-            password: string;
-        };
-        prefix: string;
-    }): DynamicModule {
+    static forRoot(options: ConnectorModuleOptions): DynamicModule {
         return {
             module: ConnectorModule,
             imports: [

@@ -1,472 +1,484 @@
-import {Injectable, Logger} from "@nestjs/common";
-import type {Txn} from "dgraph-js";
-import {meanBy, sumBy} from "lodash";
+import {Injectable} from "@nestjs/common";
+import {sub} from "date-fns";
+// eslint-disable-next-line @typescript-eslint/consistent-type-imports
+import type {Client} from "edgedb";
+import type {Transaction} from "edgedb/dist/transaction";
+import {meanBy, now, sumBy} from "lodash";
 
-import type {
-    CalculateEloForMatchInput,
-    ManualSkillGroupChange,
-    MatchSummary,
-    NewPlayer,
-    NewPlayerBySalary,
-    PlayerSummary,
-    SalaryPayloadItem,
-    TeamColor,
-} from "../../../connector/elo-connector";
-import {DegreeOfStiffness, GameMode, SkillGroupDelta} from "../../../connector/elo-connector";
-import {CrudService} from "../database/crud/crud.service";
-import {DatabaseService} from "../database/database.service";
-import {
-    newElosForRankouts,
-    salaryLookup,
-    salaryToElo,
-    skillGroupDownThresholds,
-    skillGroupSoftDownThresholds,
-    skillGroupUpThresholds,
-} from "./elo.thresholds";
-import type {EloInput} from "./elo.types";
-import {NUM_SKILL_GROUPS, SkillGroups} from "./elo.types";
-
-interface EloPlayerData {
-    playerId: number;
-    elo: number;
-    mvpr: number;
-}
+import e from "../../dbschema/edgeql-js";
+import type {SkillGroupBucket} from "../../dbschema/interfaces";
+import {InjectClient} from "./edgedb-client.decorator";
+import type {PlayerSalaryPayload, RoundSummary} from "./elo.types";
+import {getBucketBySalaryElo, getPlayerElo, getSalaryElo, getWinProbability} from "./elo-helpers";
 
 @Injectable()
 export class EloService {
-    private readonly logger = new Logger(EloService.name);
+    constructor(@InjectClient() private readonly client: Client) {}
 
-    constructor(private readonly dbService: DatabaseService, private readonly crud: CrudService) {}
-
-    probabilityOfWin(playerElo: number, opponentElo: number): number {
-        return 1.0 / (1.0 + Math.pow(10, (opponentElo - playerElo) / 400.0));
-    }
-
-    fGD(goalDiff: number): number {
-        if (goalDiff === 0) return 0.0;
-        return Math.log10(Math.abs(goalDiff)) + 1.0;
-    }
-
-    getKFactors(isScrim: boolean): number {
-        return isScrim ? 6 : 12;
-    }
-
-    newPlayerElo(payload: EloInput): number {
-        const winMod = payload.isWin ? 1.0 : -1.0;
-        const probMod = payload.isWin ? 1.0 - payload.winProb : 0.0 - payload.winProb;
-        const gdFac = this.fGD(payload.goalDiff);
-        const kFac = this.getKFactors(payload.isScrim);
-
-        let tempElo =
-            payload.oldElo +
-            gdFac * kFac * payload.numPlayers * probMod * (1 + winMod * (payload.mvpr - 1 / payload.numPlayers));
-        tempElo = tempElo < 50.0 ? 50.0 : tempElo;
-        tempElo = tempElo > 3000.0 ? 3000.0 : tempElo;
-        return tempElo;
-    }
-
-    async calcNewElosForRound(gs: MatchSummary, gameMode: GameMode, isScrim: boolean, txn: Txn): Promise<number[]> {
-        const orangeData: EloPlayerData[] = [];
-        const blueData: EloPlayerData[] = [];
-
-        for (const player of gs.orange) {
-            orangeData.push({
-                playerId: player.id,
-                elo: await this.dbService.getEloByPlayerId(txn, player.id),
-                mvpr: player.mvpr,
-            });
-        }
-
-        for (const player of gs.blue) {
-            blueData.push({
-                playerId: player.id,
-                elo: await this.dbService.getEloByPlayerId(txn, player.id),
-                mvpr: player.mvpr,
-            });
-        }
-
-        const avgOrangeElo = meanBy(orangeData, o => o.elo);
-        const avgBlueElo = meanBy(blueData, o => o.elo);
-
-        const orangeMvpr = sumBy(orangeData, o => o.mvpr);
-        const blueMvpr = sumBy(blueData, o => o.mvpr);
-
-        const orangeWinProb = this.probabilityOfWin(avgOrangeElo, avgBlueElo);
-        const blueWinProb = this.probabilityOfWin(avgBlueElo, avgOrangeElo);
-        const numPlayers = gameMode === GameMode.DOUBLES ? 2 : 3;
-
-        const gd = Math.abs(gs.scoreOrange - gs.scoreBlue);
-        const inputs: EloInput[] = [];
-
-        orangeData.forEach(p => {
-            inputs.push({
-                oldElo: p.elo,
-                goalDiff: gd,
-                numPlayers: numPlayers,
-                mvpr: p.mvpr / orangeMvpr,
-                winProb: orangeWinProb,
-                isWin: gs.scoreOrange > gs.scoreBlue,
-                isScrim: isScrim,
+    async runTransaction<T>(func: (tx: Transaction) => Promise<T>): Promise<T> {
+        return new Promise((resolve, reject) => {
+            return this.client.transaction(async tx => {
+                await func(tx).then(resolve).catch(reject);
             });
         });
-        blueData.forEach(p => {
-            inputs.push({
-                oldElo: p.elo,
-                goalDiff: gd,
-                numPlayers: numPlayers,
-                mvpr: p.mvpr / blueMvpr,
-                winProb: blueWinProb,
-                isWin: gs.scoreOrange < gs.scoreBlue,
-                isScrim: isScrim,
+    }
+
+    async importGame(foreignId: number): Promise<string> {
+        const query = e.insert(e.Game, {foreignId});
+        const result = await query.run(this.client);
+
+        return result.id;
+    }
+
+    async importOrganization(foreignId: number): Promise<string> {
+        const query = e.insert(e.Organization, {foreignId});
+        const result = await query.run(this.client);
+
+        return result.id;
+    }
+
+    async importSkillGroup(
+        foreignId: number,
+        ordinal: number,
+        startValues: {up: number; down: number},
+        gameForeignId: number,
+        organizationForeignId: number,
+        buckets: Omit<SkillGroupBucket, "id" | "skillGroup">[],
+    ): Promise<string> {
+        const result = await this.runTransaction(async tx => {
+            const sgQuery = e.insert(e.SkillGroup, {
+                foreignId: foreignId,
+                ordinal: ordinal,
+                startValues: startValues,
+                game: e.select(e.Game, () => ({filter_single: {foreignId: gameForeignId}})),
+                organization: e.select(e.Organization, () => ({filter_single: {foreignId: organizationForeignId}})),
             });
+            const sgResult = await sgQuery.run(tx);
+
+            for (const bucket of buckets) {
+                const bucketQuery = e.insert(e.SkillGroupBucket, {
+                    ...bucket,
+                    skillGroup: e.select(e.SkillGroup, () => ({
+                        filter_single: {id: sgResult.id},
+                    })),
+                });
+
+                await bucketQuery.run(tx);
+            }
+
+            return sgResult.id;
         });
 
-        // Calculate new elos for each player
-        this.logger.verbose(`Using inputs for elo calcs: ${JSON.stringify(inputs)}`);
-        const newElos = inputs.map(i => this.newPlayerElo(i));
-        this.logger.verbose(`New elos for round: ${JSON.stringify(newElos)}`);
-
-        return newElos;
-    }
-
-    async processRound(gs: MatchSummary, gameMode: GameMode, isScrim: boolean, txn: Txn): Promise<string> {
-        const allPlayers = [...gs.orange.map(p => p.id), ...gs.blue.map(p => p.id)];
-        const newElos = await this.calcNewElosForRound(gs, gameMode, isScrim, txn);
-
-        // And save them to the database
-        const edUIDs: string[] = [];
-        for (let i = 0; i < allPlayers.length; i++) {
-            this.logger.verbose(`Setting elo for match ${gs.id}, player ${allPlayers[i]}, with elo ${newElos[i]}`);
-
-            const edUID = await this.dbService.setEloByPlayerId(txn, allPlayers[i], newElos[i], new Date(gs.playedAt));
-            edUIDs.push(edUID);
-        }
-
-        // Save the round to the database
-        const uidResult = await this.dbService.saveRoundWithEloDatum(txn, gs, edUIDs, gameMode, isScrim);
-
-        this.logger.verbose(`UID Result from round within processSeries: ${uidResult}`);
-
-        return uidResult;
-    }
-
-    async processSeries(payload: CalculateEloForMatchInput, txn: Txn): Promise<string> {
-        this.logger.verbose(`Processing series stats and elo for series payload: ${JSON.stringify(payload)}`);
-
-        const roundUIDs: string[] = [];
-
-        for (const round of payload.gameStats) {
-            const uid = await this.processRound(round, payload.gameMode, payload.isScrim, txn);
-            this.logger.verbose(`Adding uid ${uid} to rounds list`);
-
-            roundUIDs.push(uid);
-        }
-
-        // Save the whole series to the database
-        const result = await this.dbService.saveSeriesWithRounds(txn, payload, roundUIDs);
         return result;
     }
 
-    async processSalaries(alsoDoRankouts: boolean): Promise<SalaryPayloadItem[][]> {
-        // Called into from elo resolver
-        const skillgroups = new Array(NUM_SKILL_GROUPS).fill(null).map((_, i) => i + 1);
+    async importPlayer(
+        foreignId: number,
+        gameForeignId: number,
+        organizationForeignId: number,
+        skillGroupForeignId: number,
+        salary: number,
+    ): Promise<string> {
+        const existingPlayer = await e.select(e.Player, () => ({filter_single: {foreignId}})).run(this.client);
+        if (existingPlayer) throw new Error(`Player foreignId=${foreignId} already exists`);
 
-        this.logger.verbose(`Running salaries for skill groups ${skillgroups}. DoRankouts is ${alsoDoRankouts}`);
+        const result = await this.runTransaction(async tx => {
+            const sgBucketsQuery = e.select(e.SkillGroupBucket, sgb => ({
+                id: true,
+                salary: true,
+                minimum: true,
+                filter: e.op(
+                    e.op(sgb.skillGroup.foreignId, "=", skillGroupForeignId),
+                    "and",
+                    e.op(sgb.rankoutForced, "!=", true),
+                ),
+            }));
+            const sgBucketsResult = await sgBucketsQuery.run(tx);
+            if (!sgBucketsResult.length) throw new Error("Found no skill group buckets");
 
-        const allResults: SalaryPayloadItem[][] = [];
+            const buckets = sgBucketsResult.sort((a, b) => a.minimum - b.minimum);
+            const bucketIn = buckets.find(sgb => sgb.salary === salary);
+            if (!bucketIn) throw new Error("Found no skill group bucket for salary");
 
-        for (const sg of skillgroups) {
-            const txn = this.crud.getTransaction();
-            // Then each player in skill group
-            const players = await this.dbService.getPlayersInSkillGroup(txn, sg);
+            const bucketAbove = buckets[buckets.findIndex(sgb => sgb.id === bucketIn.id) + 1] as
+                | typeof buckets[number]
+                | undefined;
+            const elo = bucketAbove ? (bucketIn.minimum + bucketAbove.minimum) / 2 : bucketIn.minimum;
 
-            const results: SalaryPayloadItem[] = [];
+            const playerQuery = e.insert(e.Player, {
+                foreignId: foreignId,
+                salary: salary,
+                game: e.select(e.Game, () => ({filter_single: {foreignId: gameForeignId}})),
+                organization: e.select(e.Organization, () => ({filter_single: {foreignId: organizationForeignId}})),
+                skillGroup: e.select(e.SkillGroup, () => ({filter_single: {foreignId: skillGroupForeignId}})),
+                elo: elo,
+            });
+            const playerResult = await playerQuery.run(tx);
 
-            for (const p of players) {
-                if (p["Player.id"] === 2398 || p["Player.id"] === 3021) continue;
+            const eloQuery = e.insert(e.EloPoint, {
+                elo: elo,
+                timestamp: new Date(),
+                player: e.select(e.Player, () => ({filter_single: {id: playerResult.id}})),
+            });
+            await eloQuery.run(tx);
 
-                const elo = await this.dbService.getSalaryEloByPlayerId(txn, p["Player.id"] as number);
-                const sal = this.getSalaryByEloAndSkillGroup(elo, sg);
-                let deltaP: SalaryPayloadItem;
+            return playerResult.id;
+        });
 
-                if (alsoDoRankouts) {
-                    // - Single payload: { [playerId, newSalary, sgDelta
-                    //   (-1/0/+1), degreeOfStiffness]}
-                    const rankout = await this.checkRankouts(p["Player.id"] as number, sal, elo, sg, txn);
-                    // if (!rankout.rankout && sal === p["Player.salary"]) continue;
-
-                    deltaP = {
-                        playerId: p["Player.id"] as number,
-                        ...rankout,
-                    };
-                } else {
-                    // if (sal === p["Player.salary"]) continue;
-
-                    deltaP = {
-                        playerId: p["Player.id"] as number,
-                        newSalary: sal,
-                    };
-                }
-
-                // Adjust salary and skill group in DB
-                // ONLY change skill group if it is a forced rankout, otherwise
-                // if soft, then don't make the change already
-                await this.dbService.setSalaryAndModifySkillGroup(
-                    txn,
-                    deltaP.playerId,
-                    deltaP.newSalary,
-                    deltaP.rankout && deltaP.rankout.degreeOfStiffness === DegreeOfStiffness.HARD
-                        ? deltaP.rankout.skillGroupChange === SkillGroupDelta.UP
-                            ? -1
-                            : 1
-                        : undefined,
-                );
-
-                results.push(deltaP);
-            }
-
-            await txn.commit();
-            allResults.push(results);
-        }
-
-        // Return a big fat payload with deltas
-        this.logger.verbose(`Returning salary payload`);
-        return allResults;
+        return result;
     }
 
-    getSalaryByEloAndSkillGroup(elo: number, skillGroup: SkillGroups): number {
-        this.logger.verbose(`Looking up salary in skillGroup ${skillGroup} with ${elo}.`);
-        const eloMins = salaryLookup[skillGroup];
+    async salariesByPlayerId(playerId: string, doRankouts: boolean): Promise<PlayerSalaryPayload> {
+        const player = await e
+            .select(e.Player, () => ({
+                id: true,
+                foreignId: true,
+                elo: true,
+                eloPoints: e.select(e.EloPoint, ep => ({
+                    elo: true,
+                    filter: e.op(
+                        e.op(e.op(ep.player.id, "=", e.uuid(playerId)), "and", e.op(ep.invalidated, "!=", true)),
+                        "and",
+                        e.op(ep.timestamp, ">=", sub(now(), {weeks: 2})),
+                    ),
+                })),
+                skillGroup: sg => ({
+                    id: true,
+                    ordinal: true,
+                    foreignId: true,
+                    game: {id: true},
+                    organization: {id: true},
+                    buckets: e.select(e.SkillGroupBucket, sgb => ({
+                        minimum: true,
+                        rankoutDirection: true,
+                        rankoutForced: true,
+                        salary: true,
+                        filter: e.op(sgb.skillGroup.id, "=", sg.id),
+                    })),
+                }),
+                filter_single: {id: playerId},
+            }))
+            .run(this.client);
 
-        if (eloMins) {
-            for (const e of eloMins) {
-                const min = e[0];
-                const salary = e[1];
-                if (elo >= min) {
-                    return salary;
-                }
-            }
-        }
+        if (!player) throw new Error("No player found");
 
-        throw new Error(`Unable to find matching salary for elo ${elo} in skill group ${skillGroup}`);
-    }
+        const salaryElo = getSalaryElo(player.elo, player.eloPoints);
+        const bucket = getBucketBySalaryElo(salaryElo, player.skillGroup.buckets);
+        const bucketWithSalary = getBucketBySalaryElo(salaryElo, player.skillGroup.buckets, true);
+        if (!bucket || !bucketWithSalary) throw new Error("Found no bucket for player");
 
-    async checkRankouts(
-        pid: number,
-        sal: number,
-        elo: number,
-        skillGroup: SkillGroups,
-        txn: Txn,
-    ): Promise<Omit<SalaryPayloadItem, "playerId">> {
-        if (elo > skillGroupUpThresholds[skillGroup]) {
-            // Cannot go up anymore
-            if (skillGroup === SkillGroups.PREMIER) return {newSalary: sal};
-
-            const newElo = newElosForRankouts[(skillGroup - 1) as SkillGroups][0];
-            const newSal = this.getSalaryByEloAndSkillGroup(newElo, skillGroup - 1);
-
-            await this.dbService.startNewEloChainByID(txn, pid, newElo);
-
-            return {
-                newSalary: newSal,
-                rankout: {
-                    skillGroupChange: SkillGroupDelta.UP,
-                    degreeOfStiffness: DegreeOfStiffness.HARD,
-                    salary: newSal,
-                },
-            };
-        }
-
-        if (elo < skillGroupDownThresholds[skillGroup]) {
-            // Cannot go down anymore (don't make a sg of -1)
-            if (skillGroup === SkillGroups.FOUNDATION) return {newSalary: sal};
-
-            const newElo = newElosForRankouts[(skillGroup + 1) as SkillGroups][1];
-            const newSal = this.getSalaryByEloAndSkillGroup(newElo, skillGroup + 1);
-
-            await this.dbService.startNewEloChainByID(txn, pid, newElo);
-
-            return {
-                newSalary: newSal,
-                rankout: {
-                    skillGroupChange: SkillGroupDelta.DOWN,
-                    degreeOfStiffness: DegreeOfStiffness.HARD,
-                    salary: newSal,
-                },
-            };
-        }
-
-        if (elo < skillGroupSoftDownThresholds[skillGroup]) {
-            // Cannot go down anymore (don't make a sg of -1)
-            if (skillGroup === SkillGroups.FOUNDATION) return {newSalary: sal};
-
-            const newElo = newElosForRankouts[(skillGroup + 1) as SkillGroups][1];
-            const newSal = this.getSalaryByEloAndSkillGroup(newElo, skillGroup + 1);
-
-            return {
-                newSalary: sal,
-                rankout: {
-                    skillGroupChange: SkillGroupDelta.DOWN,
-                    degreeOfStiffness: DegreeOfStiffness.SOFT,
-                    salary: newSal,
-                },
-            };
-        }
-
-        return {newSalary: sal};
-    }
-
-    async recalcNCPs(roundIds: number[], isNcp: boolean): Promise<void> {
-        const r = Math.floor(Math.random() * 10000);
-        this.logger.verbose(`Finding connected rounds...`);
-
-        const txn = this.crud.getTransaction();
-        const connectedRoundIds = await this.dbService.getConnectedRounds(txn, roundIds);
-        this.logger.verbose(`Found ${connectedRoundIds.length} connected rounds...`);
-
-        if (isNcp) {
-            // Do the actual NCP: set Elo from these rounds to their previous values.
-            for (const roundId of roundIds) {
-                // Set elo connected to this roundId to their previous node elo,
-                // removing any affect on elo from this round
-                const roundAndEloData = await this.dbService.getRoundWithEloData(txn, roundId);
-
-                for (const ed of roundAndEloData["Round.elodata"]) {
-                    if (!ed["EloDatum.previous"])
-                        throw new Error(
-                            `Error setting roundId=${roundId} to NCP because related EloData with id=${ed.uid} has no previous node.`,
-                        );
-                    await this.dbService.setEloByUid(txn, ed.uid, ed["EloDatum.previous"]["EloDatum.elo"] as number);
-                }
-            }
-        } else {
-            // Add roundIds to connectedRoundIds
-            connectedRoundIds.unshift(...roundIds);
-        }
-
-        this.logger.verbose(`(${r}) Processing connected rounds...`);
-
-        // For each connected roundId
-        for (const rId of connectedRoundIds) {
-            this.logger.verbose(`(${r}) Processing roundId=${rId}...`);
-
-            // This elo service process will be different than that from MLEDB
-            // First, get the MatchSummary object from the DB, along with
-            // GameMode and IsScrim
-            const roundMetadata = await this.dbService.getRoundMetadataById(txn, rId);
-
-            // Transform the player summaries from DGraph's horrid format to
-            // something we can easily process for later consumption.
-            const orange = this.transformPlayerSummaries(roundMetadata["Round.orange"]);
-            const blue = this.transformPlayerSummaries(roundMetadata["Round.blue"]);
-
-            // Build the MatchSummary object for consumption by calcNewElos
-            const gs: MatchSummary = {
-                id: roundMetadata["Round.id"],
-                playedAt: roundMetadata["Round.timestamp"],
-                orangeWon: roundMetadata["Round.orangeWon"],
-                scoreOrange: roundMetadata["Round.scoreOrange"],
-                scoreBlue: roundMetadata["Round.scoreBlue"],
-                blue: blue,
-                orange: orange,
-            };
-
-            // Find the current eloData for this round, since we have to recalc it
-            const roundEloData = await this.dbService.getRoundWithEloData(txn, rId);
-
-            // Next, call calcNewElosForRound to, well, get the new elos for
-            // this round for each player
-            const newElos = await this.calcNewElosForRound(
-                gs,
-                roundMetadata["Round.gameMode"],
-                roundMetadata["Round.isScrim"],
-                txn,
+        if (doRankouts && bucket.rankoutDirection) {
+            const sgDelta = bucket.rankoutDirection === "Up" ? 1 : -1;
+            const nextSkillGroup = await e
+                .select(e.SkillGroup, sg => ({
+                    id: true,
+                    foreignId: true,
+                    startValues: true,
+                    buckets: e.select(e.SkillGroupBucket, sgb => ({
+                        minimum: true,
+                        rankoutDirection: true,
+                        rankoutForced: true,
+                        salary: true,
+                        filter: e.op(sgb.skillGroup.id, "=", sg.id),
+                    })),
+                    filter_single: {
+                        game: e.select(e.Game, () => ({filter_single: {id: e.uuid(player.skillGroup.game.id)}})),
+                        organization: e.select(e.Organization, () => ({
+                            filter_single: {id: e.uuid(player.skillGroup.organization.id)},
+                        })),
+                        ordinal: player.skillGroup.ordinal - sgDelta,
+                    },
+                }))
+                .run(this.client);
+            if (!nextSkillGroup) throw new Error("There is no skill group above current");
+            const rankoutBucket = getBucketBySalaryElo(
+                bucket.rankoutDirection === "Up" ? nextSkillGroup.startValues.up : nextSkillGroup.startValues.down,
+                nextSkillGroup.buckets,
+                true,
             );
-            const allPlayers = [...gs.orange.map(p => p["PlayerStats.id"]), ...gs.blue.map(p => p["PlayerStats.id"])];
+            if (!rankoutBucket) throw new Error("No salary bucket");
 
-            // Sloppiest O(n^2) matching algo you ever saw, but N < 6 so meh
-            // Match EloDatum objects from the DB with player ids in the round
-            const edUids: string[] = [];
-            for (const player of allPlayers) {
-                for (const ed of roundEloData["Round.elodata"]) {
-                    if (ed["EloDatum.player"]["Player.id"] === player) {
-                        edUids.push(ed.uid);
-                    }
-                }
+            // TODO: Start a new chain
+
+            if (bucket.rankoutForced) {
+                e.update(e.Player, () => ({
+                    filter_single: {id: player.id},
+                    set: {
+                        salary: rankoutBucket.salary!,
+                        skillGroup: e.select(e.SkillGroup, () => ({
+                            filter_single: {id: nextSkillGroup.id},
+                        })),
+                    },
+                }));
+            } else {
+                e.update(e.Player, () => ({
+                    filter_single: {id: player.id},
+                    set: {
+                        salary: bucketWithSalary.salary!,
+                    },
+                }));
             }
 
-            // Finally, now that we have the data recalculated and matched to
-            // player ids, write the new elo values for these datums back to the
-            // DB.
-            let i: number;
-            for (i = 0; i < edUids.length; i++) {
-                await this.dbService.setEloByUid(txn, edUids[i], newElos[i]);
-            }
-        }
-
-        await txn.commit();
-        this.logger.verbose(`${r} End recalcNcps`);
-    }
-
-    transformPlayerSummaries(input: any): PlayerSummary[] {
-        const orange: PlayerSummary[] = [];
-        for (const op of input) {
-            const ps: PlayerSummary = {
-                id: op["Player.id"],
-                name: op["Player.name"],
-                team: op["PlayerStats.team"] as TeamColor,
-                mvpr: op["PlayerStats.mvpr"],
+            return {
+                playerId: player.foreignId,
+                salary: bucket.rankoutForced ? rankoutBucket.salary! : bucketWithSalary.salary!,
+                rankout: {
+                    skillGroupId: nextSkillGroup.foreignId,
+                    salary: rankoutBucket.salary!,
+                    forced: bucket.rankoutForced ?? false,
+                },
             };
+        } else {
+            e.update(e.Player, () => ({
+                filter_single: {id: player.id},
+                set: {
+                    salary: bucketWithSalary.salary!,
+                },
+            }));
 
-            orange.push(ps);
+            return {
+                playerId: player.foreignId,
+                salary: bucketWithSalary.salary!,
+            };
         }
 
-        return orange;
+        // TODO: Only call update when salary actually needs to be updated
     }
 
-    async addPlayers(input: NewPlayer[]): Promise<void> {
-        this.logger.verbose("Adding new players to ELODB.");
+    async salariesBySkillGroupId(skillGroupId: string, doRankouts: boolean): Promise<PlayerSalaryPayload[]> {
+        const skillGroup = await e
+            .select(e.SkillGroup, sg => ({
+                players: e.select(e.Player, p => ({
+                    filter: e.op(p.skillGroup.id, "=", sg.id),
+                })),
+                filter_single: {id: skillGroupId},
+            }))
+            .run(this.client);
+        if (!skillGroup) throw new Error("No skill group found");
 
-        for (const p of input) {
-            // Check for current input in database
+        return this.salariesBySkillGroup(skillGroup, doRankouts);
+    }
 
-            // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-            const txn = this.crud.getTransaction();
-            const currentPlayer = (await this.dbService.getPlayerById(txn, p.id)) as {"Player.id": number} | undefined;
+    async salariesBySkillGroup(
+        skillGroup: {players: Array<{id: string}>},
+        doRankouts: boolean,
+    ): Promise<PlayerSalaryPayload[]> {
+        const output: PlayerSalaryPayload[] = [];
+        for (const player of skillGroup.players) {
+            output.push(await this.salariesByPlayerId(player.id, doRankouts));
+        }
 
-            if (!currentPlayer?.["Player.id"]) {
-                // If they don't exist, create them first
-                await this.dbService.createNewPlayer(txn, p.id, p.name, p.salary, p.skillGroup, p.elo);
+        return output;
+    }
+
+    async salariesByGameAndOrganizationId(
+        gameForeignId: number,
+        organizationForeignId: number,
+        doRankouts: boolean,
+    ): Promise<PlayerSalaryPayload[]> {
+        const game = await e
+            .select(e.Game, () => ({id: true, filter_single: {foreignId: gameForeignId}}))
+            .run(this.client);
+        const organization = await e
+            .select(e.Organization, () => ({id: true, filter_single: {foreignId: organizationForeignId}}))
+            .run(this.client);
+        if (!game || !organization) throw new Error("Unable to find game or organization");
+
+        const skillGroups = await e
+            .select(e.SkillGroup, sg => ({
+                players: e.select(e.Player, p => ({
+                    filter: e.op(p.skillGroup.id, "=", sg.id),
+                })),
+                filter: e.op(
+                    e.op(sg.game.id, "=", e.uuid(game.id)),
+                    "and",
+                    e.op(sg.organization.id, "=", e.uuid(organization.id)),
+                ),
+            }))
+            .run(this.client);
+
+        const output: PlayerSalaryPayload[][] = [];
+        for (const sg of skillGroups) {
+            output.push(await this.salariesBySkillGroup(sg, doRankouts));
+        }
+
+        return output.reduce((p, c) => p.concat(c), []);
+    }
+
+    async getEloByForeignId(foreignId: number, tx: Transaction): Promise<number> {
+        const player = await e
+            .select(e.Player, () => ({
+                elo: true,
+                filter_single: {foreignId},
+            }))
+            .run(tx);
+        if (!player) throw new Error("Player not found");
+
+        return player.elo;
+    }
+
+    async addEloPointByForeignId(foreignId: number, elo: number, tx: Transaction): Promise<string> {
+        const player = await e
+            .select(e.Player, p => ({
+                id: true,
+                elo: true,
+                eloPoints: e.select(e.EloPoint, ep => ({
+                    id: true,
+                    elo: true,
+                    next: {id: true},
+                    filter: e.op(e.op(ep.player.id, "=", p.id), "and", e.op(ep.invalidated, "!=", true)),
+                })),
+                filter_single: {foreignId},
+            }))
+            .run(tx);
+
+        if (!player) throw new Error("No player found");
+
+        await e
+            .update(e.Player, () => ({
+                filter_single: {id: e.uuid(player.id)},
+                set: {elo},
+            }))
+            .run(tx);
+
+        let lastPoint: {id: string} | undefined;
+        for (const point of player.eloPoints) {
+            if (!point.next) {
+                lastPoint = point;
             }
+        }
 
-            // Finally, add an ED for the newest elo value we have.
-            await this.dbService.setEloByPlayerId(txn, p.id, p.elo);
-            await txn.commit();
+        if (lastPoint) {
+            const newPoint = await e
+                .insert(e.EloPoint, {
+                    player: e.select(e.Player, () => ({filter_single: {foreignId}})),
+                    elo: elo,
+                    timestamp: new Date(),
+                    previous: e.select(e.EloPoint, () => ({filter_single: {id: lastPoint!.id}})), // It exists, trust
+                })
+                .run(tx);
+
+            await e
+                .update(e.EloPoint, () => ({
+                    filter_single: {id: lastPoint!.id}, // It exists, trust
+                    set: {
+                        next: e.select(e.EloPoint, () => ({filter_single: {id: newPoint.id}})),
+                    },
+                }))
+                .run(tx);
+
+            return newPoint.id;
+        } else {
+            const newPoint = await e
+                .insert(e.EloPoint, {
+                    player: e.select(e.Player, () => ({filter_single: {foreignId}})),
+                    elo: elo,
+                    timestamp: new Date(),
+                })
+                .run(tx);
+
+            return newPoint.id;
         }
     }
 
-    async addPlayerBySalary(player: NewPlayerBySalary): Promise<void> {
-        this.logger.verbose(`Adding new player by salary playerId=${player.id} salary=${player.salary}`);
+    async processRound(
+        isScrim: boolean,
+        teamSize: number,
+        matchId: string,
+        {foreignId, orangeScore, orangeTeam, blueScore, blueTeam}: RoundSummary,
+        tx: Transaction,
+    ): Promise<void> {
+        const orangeData = await Promise.all(
+            orangeTeam.map(async p => ({
+                foreignId: p.foreignId,
+                mvpr: p.foreignId,
+                elo: await this.getEloByForeignId(p.foreignId, tx),
+            })),
+        );
+        const blueData = await Promise.all(
+            blueTeam.map(async p => ({
+                foreignId: p.foreignId,
+                mvpr: p.foreignId,
+                elo: await this.getEloByForeignId(p.foreignId, tx),
+            })),
+        );
 
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-        const txn = this.crud.getTransaction();
-        const eloPlayer = (await this.dbService.getPlayerById(txn, player.id)) as {"Player.id": number} | undefined;
-        if (eloPlayer) return;
+        const orangeAverageElo = meanBy(orangeData, p => p.elo);
+        const blueAverageElo = meanBy(blueData, p => p.elo);
+        const orangeSumMvpr = sumBy(orangeData, p => p.mvpr);
+        const blueSumMvpr = sumBy(blueData, p => p.mvpr);
+        const orangeWinProbability = getWinProbability(orangeAverageElo, blueAverageElo);
+        const blueWinProbability = getWinProbability(blueAverageElo, orangeAverageElo);
+        const goalDiff = orangeScore - blueScore;
 
-        const elo = salaryToElo[player.salary as keyof typeof salaryToElo];
-        await this.dbService.createNewPlayer(txn, player.id, player.name, player.salary, player.skillGroup, elo);
-        await this.dbService.setEloByPlayerId(txn, player.id, elo);
-        await txn.commit();
+        const eloIds: string[] = [];
 
-        this.logger.verbose(`Added new player by salary playerId=${player.id} salary=${player.salary} elo=${elo}`);
+        for (const player of orangeData) {
+            eloIds.push(
+                await this.addEloPointByForeignId(
+                    player.foreignId,
+                    getPlayerElo(
+                        player.elo,
+                        goalDiff,
+                        teamSize,
+                        orangeSumMvpr,
+                        orangeWinProbability,
+                        orangeScore > blueScore,
+                        isScrim,
+                    ),
+                    tx,
+                ),
+            );
+        }
+
+        for (const player of blueData) {
+            eloIds.push(
+                await this.addEloPointByForeignId(
+                    player.foreignId,
+                    getPlayerElo(
+                        player.elo,
+                        goalDiff,
+                        teamSize,
+                        blueSumMvpr,
+                        blueWinProbability,
+                        blueScore > orangeScore,
+                        isScrim,
+                    ),
+                    tx,
+                ),
+            );
+        }
+
+        await e
+            .insert(e.Round, {
+                foreignId: foreignId,
+                match: e.select(e.Match, () => ({filter_single: {id: matchId}})),
+                orangeTeam: e.select(e.Player, p => ({
+                    filter: e.op(p.foreignId, "in", e.set(...orangeTeam.map(plr => e.int32(plr.foreignId)))),
+                })),
+                blueTeam: e.select(e.Player, p => ({
+                    filter: e.op(p.foreignId, "in", e.set(...blueTeam.map(plr => e.int32(plr.foreignId)))),
+                })),
+                orangeScore: orangeScore,
+                blueScore: blueScore,
+                eloPoints: e.select(e.EloPoint, ep => ({
+                    filter: e.op(ep.id, "in", e.set(...eloIds.map(u => e.uuid(u)))),
+                })),
+            })
+            .run(tx);
     }
 
-    async changeSkillGroup(input: ManualSkillGroupChange): Promise<void> {
-        const newElo = salaryToElo[input.salary] as number;
+    async processMatch(
+        foreignId: number,
+        isScrim: boolean,
+        teamSize: number,
+        rounds: RoundSummary[],
+        tx: Transaction,
+    ): Promise<void> {
+        const match = await e.insert(e.Match, {foreignId}).run(tx);
 
-        const txn = this.crud.getTransaction();
-        await this.dbService.setSalaryAndSkillGroup(txn, input.id, input.salary, input.skillGroup);
-        await this.dbService.startNewEloChainByID(txn, input.id, newElo);
-        await txn.commit();
+        for (const round of rounds) {
+            await this.processRound(isScrim, teamSize, match.id, round, tx);
+        }
     }
 }

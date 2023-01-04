@@ -1,4 +1,3 @@
-import {LogLevel} from "@liberation-data/drivine";
 import type {NestApplicationOptions} from "@nestjs/common";
 import {NestFactory} from "@nestjs/core";
 

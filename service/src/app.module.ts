@@ -1,9 +1,9 @@
 import {Module} from "@nestjs/common";
 import {ConfigModule} from "@nestjs/config";
 
-import {NewEloModule} from "./new-elo/new-elo.module";
+import {EloModule} from "./elo/elo.module";
 
 @Module({
-    imports: [ConfigModule.forRoot({isGlobal: true}), NewEloModule],
+    imports: [ConfigModule.forRoot({isGlobal: true}), EloModule],
 })
 export class AppModule {}

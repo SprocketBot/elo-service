@@ -1,50 +1,47 @@
-import type {BullModuleOptions} from "@nestjs/bull";
 import {BullModule} from "@nestjs/bull";
-import {Logger, Module} from "@nestjs/common";
-import {ConfigModule, ConfigService} from "@nestjs/config";
-import {readFileSync} from "fs";
+import {Module} from "@nestjs/common";
+import {ConnectorModule} from "@sprocketbot/elo-connector";
+import type {Client} from "edgedb";
+import createClient from "edgedb";
 
-import {EloConnectorModule} from "../../../connector/elo-connector/elo-connector.module";
-import {CrudService} from "../database/crud/crud.service";
-import {DatabaseModule} from "../database/database.module";
-import {EloConsumer} from "./elo.consumer";
+import {config} from "../utils/config";
+import {EloController} from "./elo.controller";
 import {EloService} from "./elo.service";
+import {EdgeDBClient} from "./elo.types";
 
 @Module({
     imports: [
-        ConfigModule.forRoot({isGlobal: true}),
-        DatabaseModule,
-        BullModule.forRootAsync({
-            useFactory: async (configService: ConfigService): Promise<BullModuleOptions> => {
-                const settings = {
-                    redis: {
-                        host: configService.get<string>("REDIS_HOST"),
-                        port: parseInt(configService.get<string>("REDIS_PORT") ?? "6379"),
-                        tls: configService.get<boolean>("REDIS_SECURE")
-                            ? {
-                                  host: configService.get<string>("REDIS_HOST"),
-                                  servername: configService.get<string>("REDIS_HOST"),
-                              }
-                            : undefined,
-                        keyPrefix: `${configService.get<string>("REDIS_PREFIX")}:bull`,
-                    },
-                    prefix: `${configService.get<string>("REDIS_PREFIX")}:bull`,
-                };
-
-                Logger.log({settings});
-                return {
-                    ...settings,
-                    redis: {
-                        ...settings.redis,
-                        password: readFileSync("./secret/redis-password.txt").toString().trim(),
-                    },
-                };
+        BullModule.forRoot({
+            redis: {
+                host: config.redis.host,
+                port: config.redis.port,
+                password: config.redis.password,
+                tls: {
+                    host: config.redis.host,
+                    servername: config.redis.host,
+                },
+                keyPrefix: `${config.redis.prefix}:bull`,
             },
-            inject: [ConfigService],
+            prefix: `${config.redis.prefix}:bull`,
         }),
-        BullModule.registerQueue({name: "elo"}),
-        EloConnectorModule,
+        ConnectorModule.forRoot({
+            redis: {
+                host: config.redis.host,
+                port: config.redis.port,
+                password: config.redis.password,
+            },
+            prefix: config.redis.prefix,
+        }),
     ],
-    providers: [EloService, EloConsumer, CrudService],
+    providers: [
+        {
+            provide: EdgeDBClient,
+            useFactory: async (): Promise<Client> => {
+                return createClient();
+            },
+        },
+        EloService,
+    ],
+    controllers: [EloController],
 })
 export class EloModule {}
