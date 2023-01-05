@@ -11,6 +11,8 @@ export enum EloEndpoint {
     ImportPlayer = "ImportPlayer",
     ProcessSalaries = "ProcessSalaries",
     ProcessMatch = "ProcessMatch",
+    UpdatePlayerSkillGroup = "UpdatePlayerSkillGroup",
+    InvalidateRound = "InvalidateRound",
 }
 
 export const EloSchemas = {
@@ -37,6 +39,14 @@ export const EloSchemas = {
     [EloEndpoint.ProcessMatch]: {
         input: Schemas.ProcessMatch_Input,
         output: Schemas.ProcessMatch_Output,
+    },
+    [EloEndpoint.UpdatePlayerSkillGroup]: {
+        input: Schemas.UpdatePlayerSkillGroup_Input,
+        output: Schemas.UpdatePlayerSkillGroup_Output,
+    },
+    [EloEndpoint.InvalidateRound]: {
+        input: Schemas.InvalidateRound_Input,
+        output: Schemas.InvalidateRound_Output,
     },
 };
 

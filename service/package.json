@@ -30,7 +30,7 @@
         "@nestjs/config": "^2.2.0",
         "@nestjs/platform-express": "^8.2.3",
         "@sprocketbot/elo-connector": "^0.0.1",
-        "bull": "^4.10.2",
+        "bull": "^4.8.2",
         "config": "^3.3.8",
         "date-fns": "^2.29.3",
         "lodash": "^4.17.21",
@@ -38,7 +38,7 @@
     },
     "devDependencies": {
         "@nestjs/testing": "^8.4.7",
-        "@types/bull": "^4.10.0",
+        "@types/bull": "^4.8.2",
         "@types/config": "^3.3.0",
         "@types/jest": "^29.2.5",
         "@types/lodash": "^4.14.191",
