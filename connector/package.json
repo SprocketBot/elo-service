@@ -1,6 +1,6 @@
 {
     "name": "@sprocketbot/elo-connector",
-    "version": "0.0.1",
+    "version": "0.0.1-0",
     "description": "Sprocket Elo Connector",
     "main": "lib/index.js",
     "types": "lib/index.d.ts",
