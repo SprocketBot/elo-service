@@ -1,4 +1,5 @@
 import {Injectable} from "@nestjs/common";
+import type {SalaryPayload} from "@sprocketbot/elo-connector";
 import {sub} from "date-fns";
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports
 import type {Client} from "edgedb";
@@ -8,7 +9,7 @@ import {meanBy, now, sumBy} from "lodash";
 import e from "../../dbschema/edgeql-js";
 import type {SkillGroupBucket} from "../../dbschema/interfaces";
 import {InjectClient} from "./edgedb-client.decorator";
-import type {PlayerSalaryPayload, RoundSummary} from "./elo.types";
+import type {ForeignRoundSummary} from "./elo.types";
 import {getBucketBySalaryElo, getPlayerElo, getSalaryElo, getWinProbability} from "./elo-helpers";
 
 @Injectable()
@@ -128,7 +129,7 @@ export class EloService {
         return result;
     }
 
-    async salariesByPlayerId(playerId: string, doRankouts: boolean): Promise<PlayerSalaryPayload> {
+    async salariesByPlayerId(playerId: string, doRankouts: boolean): Promise<SalaryPayload> {
         const player = await e
             .select(e.Player, () => ({
                 id: true,
@@ -221,6 +222,7 @@ export class EloService {
 
             return {
                 playerId: player.foreignId,
+                skillGroupId: bucket.rankoutForced ? nextSkillGroup.foreignId : player.skillGroup.foreignId,
                 salary: bucket.rankoutForced ? rankoutBucket.salary! : bucketWithSalary.salary!,
                 rankout: {
                     skillGroupId: nextSkillGroup.foreignId,
@@ -238,6 +240,7 @@ export class EloService {
 
             return {
                 playerId: player.foreignId,
+                skillGroupId: player.skillGroup.foreignId,
                 salary: bucketWithSalary.salary!,
             };
         }
@@ -245,7 +248,19 @@ export class EloService {
         // TODO: Only call update when salary actually needs to be updated
     }
 
-    async salariesBySkillGroupId(skillGroupId: string, doRankouts: boolean): Promise<PlayerSalaryPayload[]> {
+    async salariesByPlayerForeignId(foreignId: number, doRankouts: boolean): Promise<SalaryPayload> {
+        const player = await e
+            .select(e.Player, () => ({
+                id: true,
+                filter_single: {foreignId},
+            }))
+            .run(this.client);
+        if (!player) throw new Error("No player found");
+
+        return this.salariesByPlayerId(player.id, doRankouts);
+    }
+
+    async salariesBySkillGroupId(skillGroupId: string, doRankouts: boolean): Promise<SalaryPayload[]> {
         const skillGroup = await e
             .select(e.SkillGroup, sg => ({
                 players: e.select(e.Player, p => ({
@@ -259,11 +274,25 @@ export class EloService {
         return this.salariesBySkillGroup(skillGroup, doRankouts);
     }
 
+    async salariesBySkillGroupForeignId(foreignId: number, doRankouts: boolean): Promise<SalaryPayload[]> {
+        const skillGroup = await e
+            .select(e.SkillGroup, sg => ({
+                players: e.select(e.Player, p => ({
+                    filter: e.op(p.skillGroup.id, "=", sg.id),
+                })),
+                filter_single: {foreignId},
+            }))
+            .run(this.client);
+        if (!skillGroup) throw new Error("No skill group found");
+
+        return this.salariesBySkillGroup(skillGroup, doRankouts);
+    }
+
     async salariesBySkillGroup(
         skillGroup: {players: Array<{id: string}>},
         doRankouts: boolean,
-    ): Promise<PlayerSalaryPayload[]> {
-        const output: PlayerSalaryPayload[] = [];
+    ): Promise<SalaryPayload[]> {
+        const output: SalaryPayload[] = [];
         for (const player of skillGroup.players) {
             output.push(await this.salariesByPlayerId(player.id, doRankouts));
         }
@@ -271,11 +300,11 @@ export class EloService {
         return output;
     }
 
-    async salariesByGameAndOrganizationId(
+    async salariesByGameAndOrganizationForeignId(
         gameForeignId: number,
         organizationForeignId: number,
         doRankouts: boolean,
-    ): Promise<PlayerSalaryPayload[]> {
+    ): Promise<SalaryPayload[]> {
         const game = await e
             .select(e.Game, () => ({id: true, filter_single: {foreignId: gameForeignId}}))
             .run(this.client);
@@ -297,7 +326,7 @@ export class EloService {
             }))
             .run(this.client);
 
-        const output: PlayerSalaryPayload[][] = [];
+        const output: SalaryPayload[][] = [];
         for (const sg of skillGroups) {
             output.push(await this.salariesBySkillGroup(sg, doRankouts));
         }
@@ -382,10 +411,10 @@ export class EloService {
     }
 
     async processRound(
+        matchId: string,
         isScrim: boolean,
         teamSize: number,
-        matchId: string,
-        {foreignId, orangeScore, orangeTeam, blueScore, blueTeam}: RoundSummary,
+        {foreignId, orangeScore, orangeTeam, blueScore, blueTeam}: ForeignRoundSummary,
         tx: Transaction,
     ): Promise<void> {
         const orangeData = await Promise.all(
@@ -472,13 +501,13 @@ export class EloService {
         foreignId: number,
         isScrim: boolean,
         teamSize: number,
-        rounds: RoundSummary[],
+        rounds: ForeignRoundSummary[],
         tx: Transaction,
     ): Promise<void> {
         const match = await e.insert(e.Match, {foreignId}).run(tx);
 
         for (const round of rounds) {
-            await this.processRound(isScrim, teamSize, match.id, round, tx);
+            await this.processRound(match.id, isScrim, teamSize, round, tx);
         }
     }
 }

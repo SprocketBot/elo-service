@@ -1,9 +1,11 @@
 import {z} from "zod";
 
 export const ImportPlayerSchema = z.object({
-    foreignId: z.number(),
-    salary: z.number(),
+    playerId: z.number(),
+    gameId: z.number(),
+    organizationId: z.number(),
     skillGroupId: z.number(),
+    salary: z.number(),
 });
 
 export type ImportPlayer = z.infer<typeof ImportPlayerSchema>;

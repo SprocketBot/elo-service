@@ -19,6 +19,7 @@ export interface ConnectorModuleOptions {
 export class ConnectorModule {
     static forRoot(options: ConnectorModuleOptions): DynamicModule {
         return {
+            global: true,
             module: ConnectorModule,
             imports: [
                 BullModule.forRoot({

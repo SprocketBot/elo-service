@@ -1,6 +1,6 @@
 import {Inject} from "@nestjs/common";
 
-import {EdgeDBClient} from "./elo.types";
+export const EdgeDBClient = "EDGEDB_CLIENT";
 
 export function InjectClient(): ReturnType<typeof Inject> {
     return Inject(EdgeDBClient);

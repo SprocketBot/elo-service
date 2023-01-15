@@ -29,15 +29,13 @@
         "access": "public"
     },
     "dependencies": {
-        "@nestjs/bull": "^0.6.2",
-        "@nestjs/common": "^9.2.1",
-        "bull": "^4.10.2",
+        "@nestjs/bull": "^0.5.5",
+        "@nestjs/common": "^8.2.3",
+        "bull": "^4.8.2",
         "config": "^3.3.8",
         "zod": "^3.20.2"
     },
     "devDependencies": {
-        "@types/jest": "^29.2.5",
-        "@types/node": "^18.11.18",
         "rimraf": "^3.0.2",
         "typescript": "^4.9.4"
     }

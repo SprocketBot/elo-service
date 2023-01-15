@@ -5,9 +5,10 @@ import type {Client} from "edgedb";
 import createClient from "edgedb";
 
 import {config} from "../utils/config";
+import {EdgeDBClient} from "./edgedb-client.decorator";
+import {EloConsumer} from "./elo.consumer";
 import {EloController} from "./elo.controller";
 import {EloService} from "./elo.service";
-import {EdgeDBClient} from "./elo.types";
 
 @Module({
     imports: [
@@ -41,6 +42,7 @@ import {EdgeDBClient} from "./elo.types";
             },
         },
         EloService,
+        EloConsumer,
     ],
     controllers: [EloController],
 })
