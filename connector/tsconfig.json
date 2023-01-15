@@ -1,0 +1,25 @@
+{
+    "compilerOptions": {
+        "module": "commonjs",
+        "declaration": true,
+        "removeComments": true,
+        "emitDecoratorMetadata": true,
+        "experimentalDecorators": true,
+        "allowSyntheticDefaultImports": true,
+        "target": "es2020",
+        "sourceMap": true,
+        "noImplicitAny": false,
+        "skipLibCheck": true,
+        "outDir": "./lib",
+        "baseUrl": "./",
+        "incremental": true,
+        "moduleResolution": "node",
+        "lib": ["es2020", "esnext.asynciterable"],
+        "strictNullChecks": true,
+        "strict": true,
+        "strictPropertyInitialization": false,
+        "esModuleInterop": true
+    },
+    "files": ["src/index.ts"],
+    "include": ["src/**/*.ts"]
+}

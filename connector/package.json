@@ -1,0 +1,42 @@
+{
+    "name": "@sprocketbot/elo-connector",
+    "version": "0.0.1",
+    "description": "Sprocket Elo Connector",
+    "main": "lib/index.js",
+    "types": "lib/index.d.ts",
+    "scripts": {
+        "build": "rimraf lib && tsc",
+        "build:watch": "tsc -w",
+        "format": "prettier src --write",
+        "format:check": "prettier src --check",
+        "clean": "rimraf lib",
+        "lint": "eslint src --fix",
+        "lint:check": "eslint src",
+        "test": "echo \"Error: no test specified\" && exit 1",
+        "prepublishOnly": "rimraf lib && tsc"
+    },
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/SprocketBot/elo-service.git"
+    },
+    "author": "",
+    "license": "MIT",
+    "bugs": {
+        "url": "https://github.com/SprocketBot/elo-service/issues"
+    },
+    "homepage": "https://github.com/SprocketBot/elo-service#readme",
+    "publishConfig": {
+        "access": "public"
+    },
+    "dependencies": {
+        "@nestjs/bull": "^0.5.5",
+        "@nestjs/common": "^8.2.3",
+        "bull": "^4.8.2",
+        "config": "^3.3.8",
+        "zod": "^3.20.2"
+    },
+    "devDependencies": {
+        "rimraf": "^3.0.2",
+        "typescript": "^4.9.4"
+    }
+}
