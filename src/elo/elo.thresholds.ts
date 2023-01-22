@@ -63,7 +63,7 @@ export const newElosForRankouts = {
 };
 
 export const skillGroupUpThresholds = {
-    [SkillGroups.FOUNDATION]: 1750,
+    [SkillGroups.FOUNDATION]: 1700,
     [SkillGroups.ACADEMY]: 1700,
     [SkillGroups.CHAMPION]: 1700,
     [SkillGroups.MASTER]: 1700,
