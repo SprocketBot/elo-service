@@ -234,6 +234,8 @@ export class EloService {
             allResults.push(results);
         }
 
+        this.logger.error(failed.join("\n"));
+
         // Return a big fat payload with deltas
         this.logger.verbose(`Returning salary payload`);
         return allResults;
