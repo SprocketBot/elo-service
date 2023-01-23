@@ -181,14 +181,16 @@ export class EloService {
         const failed: string[] = [];
         
         for (const sg of skillgroups) {
-            const txn = this.crud.getTransaction();
             // Then each player in skill group
-            const players = await this.dbService.getPlayersInSkillGroup(txn, sg);
+            const sgtxn = this.crud.getTransaction();
+            const players = await this.dbService.getPlayersInSkillGroup(sgtxn, sg);
+            await sgtxn.discard();
 
             const results: SalaryPayloadItem[] = [];
 
             for (const p of players) {
                 try {
+                    const txn = this.crud.getTransaction();
                     const elo = await this.dbService.getSalaryEloByPlayerId(txn, p["Player.id"] as number);
                     const sal = this.getSalaryByEloAndSkillGroup(elo, sg);
                     let deltaP: SalaryPayloadItem;
@@ -222,13 +224,13 @@ export class EloService {
                         deltaP.rankout && deltaP.rankout?.degreeOfStiffness === DegreeOfStiffness.HARD ? deltaP.rankout.skillGroupChange === SkillGroupDelta.UP ? -1 : 1 : undefined,
                     );
     
+                    await txn.commit();
                     results.push(deltaP);
                 } catch (e) {
                     failed.push(`${p.pid} failed: ${JSON.stringify(e)}`);
                 }
             }
-                
-            await txn.commit();
+
             allResults.push(results);
         }
 
