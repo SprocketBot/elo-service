@@ -178,6 +178,7 @@ export class EloService {
         this.logger.verbose(`Running salaries for skill groups ${skillgroups}. DoRankouts is ${alsoDoRankouts}`);
 
         const allResults: SalaryPayloadItem[][] = [];
+        const failed: string[] = [];
         
         for (const sg of skillgroups) {
             const txn = this.crud.getTransaction();
@@ -187,42 +188,44 @@ export class EloService {
             const results: SalaryPayloadItem[] = [];
 
             for (const p of players) {
-                if (p["Player.id"] === 2398 || p["Player.id"] === 3021) continue;
-
-                const elo = await this.dbService.getSalaryEloByPlayerId(txn, p["Player.id"] as number);
-                const sal = this.getSalaryByEloAndSkillGroup(elo, sg);
-                let deltaP: SalaryPayloadItem;
-
-                if (alsoDoRankouts) {
-                    // - Single payload: { [playerId, newSalary, sgDelta
-                    //   (-1/0/+1), degreeOfStiffness]}
-                    const rankout = await this.checkRankouts(p["Player.id"] as number, sal, elo, sg, txn);
-                    // if (!rankout.rankout && sal === p["Player.salary"]) continue;
-
-                    deltaP = {
-                        playerId: p["Player.id"] as number,
-                        ...rankout,
-                    };
-                } else {
-                    // if (sal === p["Player.salary"]) continue;
-
-                    deltaP = {
-                        playerId: p["Player.id"] as number,
-                        newSalary: sal,
-                    };
+                try {
+                    const elo = await this.dbService.getSalaryEloByPlayerId(txn, p["Player.id"] as number);
+                    const sal = this.getSalaryByEloAndSkillGroup(elo, sg);
+                    let deltaP: SalaryPayloadItem;
+    
+                    if (alsoDoRankouts) {
+                        // - Single payload: { [playerId, newSalary, sgDelta
+                        //   (-1/0/+1), degreeOfStiffness]}
+                        const rankout = await this.checkRankouts(p["Player.id"] as number, sal, elo, sg, txn);
+                        // if (!rankout.rankout && sal === p["Player.salary"]) continue;
+    
+                        deltaP = {
+                            playerId: p["Player.id"] as number,
+                            ...rankout,
+                        };
+                    } else {
+                        // if (sal === p["Player.salary"]) continue;
+    
+                        deltaP = {
+                            playerId: p["Player.id"] as number,
+                            newSalary: sal,
+                        };
+                    }
+    
+                    // Adjust salary and skill group in DB
+                    // ONLY change skill group if it is a forced rankout, otherwise
+                    // if soft, then don't make the change already
+                    await this.dbService.setSalaryAndModifySkillGroup(
+                        txn,
+                        deltaP.playerId,
+                        deltaP.newSalary,
+                        deltaP.rankout && deltaP.rankout?.degreeOfStiffness === DegreeOfStiffness.HARD ? deltaP.rankout.skillGroupChange === SkillGroupDelta.UP ? -1 : 1 : undefined,
+                    );
+    
+                    results.push(deltaP);
+                } catch (e) {
+                    failed.push(`${p.pid} failed: ${JSON.stringify(e)}`);
                 }
-
-                // Adjust salary and skill group in DB
-                // ONLY change skill group if it is a forced rankout, otherwise
-                // if soft, then don't make the change already
-                await this.dbService.setSalaryAndModifySkillGroup(
-                    txn,
-                    deltaP.playerId,
-                    deltaP.newSalary,
-                    deltaP.rankout && deltaP.rankout?.degreeOfStiffness === DegreeOfStiffness.HARD ? deltaP.rankout.skillGroupChange === SkillGroupDelta.UP ? -1 : 1 : undefined,
-                );
-
-                results.push(deltaP);
             }
                 
             await txn.commit();
