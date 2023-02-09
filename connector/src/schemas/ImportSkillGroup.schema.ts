@@ -1,9 +1,14 @@
 import {z} from "zod";
 
+export enum RankoutDirection {
+    Down = "Down",
+    Up = "Up",
+}
+
 export const SkillGroupBucketSchema = z.object({
     minimum: z.number().min(0),
     salary: z.number().optional(),
-    rankoutDirection: z.enum(["Down", "Up"]).optional(),
+    rankoutDirection: z.nativeEnum(RankoutDirection).optional(),
     rankoutForced: z.boolean().optional(),
 });
 

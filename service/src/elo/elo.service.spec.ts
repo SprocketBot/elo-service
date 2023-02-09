@@ -1,18 +1,17 @@
 import type {TestingModule} from "@nestjs/testing";
 import {Test} from "@nestjs/testing";
+import type {SalaryPayload} from "@sprocketbot/elo-connector";
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports
 import createClient, {Client} from "edgedb";
 
 import e from "../../dbschema/edgeql-js";
+import {EdgeDBClient} from "./edgedb-client.decorator";
 import {EloService} from "./elo.service";
 import {mockPlayerFactories, mockSkillGroups} from "./elo.service.spec.helpers";
-import type {PlayerSalaryPayload} from "./elo.types";
-import {EdgeDBClient} from "./elo.types";
 
 describe("NewEloService", () => {
     let service: EloService;
     let select: jest.SpyInstance;
-    let update: jest.SpyInstance;
 
     beforeEach(async () => {
         const module: TestingModule = await Test.createTestingModule({
@@ -28,7 +27,6 @@ describe("NewEloService", () => {
         }).compile();
 
         select = jest.spyOn(e, "select");
-        update = jest.spyOn(e, "update");
 
         service = module.get<EloService>(EloService);
     });
@@ -47,8 +45,9 @@ describe("NewEloService", () => {
                 }));
 
                 const actual = await service.salariesByPlayerId(player.id, false);
-                const expected: PlayerSalaryPayload = {
+                const expected: SalaryPayload = {
                     playerId: 69,
+                    skillGroupId: mockSkillGroups.champion.foreignId,
                     salary: 5,
                 };
 
@@ -63,8 +62,9 @@ describe("NewEloService", () => {
                 }));
 
                 const actual = await service.salariesByPlayerId(player.id, false);
-                const expected: PlayerSalaryPayload = {
+                const expected: SalaryPayload = {
                     playerId: 69,
+                    skillGroupId: mockSkillGroups.champion.foreignId,
                     salary: 5,
                 };
 
@@ -79,8 +79,9 @@ describe("NewEloService", () => {
                 }));
 
                 const actual = await service.salariesByPlayerId(player.id, false);
-                const expected: PlayerSalaryPayload = {
+                const expected: SalaryPayload = {
                     playerId: 69,
+                    skillGroupId: mockSkillGroups.champion.foreignId,
                     salary: 6,
                 };
 
@@ -95,8 +96,9 @@ describe("NewEloService", () => {
                 }));
 
                 const actual = await service.salariesByPlayerId(player.id, false);
-                const expected: PlayerSalaryPayload = {
+                const expected: SalaryPayload = {
                     playerId: 69,
+                    skillGroupId: mockSkillGroups.champion.foreignId,
                     salary: 8,
                 };
 
@@ -111,8 +113,9 @@ describe("NewEloService", () => {
                 }));
 
                 const actual = await service.salariesByPlayerId(player.id, false);
-                const expected: PlayerSalaryPayload = {
+                const expected: SalaryPayload = {
                     playerId: 69,
+                    skillGroupId: mockSkillGroups.champion.foreignId,
                     salary: 8,
                 };
 
@@ -137,8 +140,9 @@ describe("NewEloService", () => {
                 }));
 
                 const actual = await service.salariesByPlayerId(player.id, true);
-                const expected: PlayerSalaryPayload = {
+                const expected: SalaryPayload = {
                     playerId: 69,
+                    skillGroupId: mockSkillGroups.academy.foreignId,
                     salary: 4,
                     rankout: {
                         salary: 4,
@@ -162,8 +166,9 @@ describe("NewEloService", () => {
                 }));
 
                 const actual = await service.salariesByPlayerId(player.id, true);
-                const expected: PlayerSalaryPayload = {
+                const expected: SalaryPayload = {
                     playerId: 69,
+                    skillGroupId: mockSkillGroups.champion.foreignId,
                     salary: 5,
                     rankout: {
                         salary: 4,
@@ -183,8 +188,9 @@ describe("NewEloService", () => {
                 }));
 
                 const actual = await service.salariesByPlayerId(player.id, true);
-                const expected: PlayerSalaryPayload = {
+                const expected: SalaryPayload = {
                     playerId: 69,
+                    skillGroupId: mockSkillGroups.champion.foreignId,
                     salary: 6,
                 };
 
@@ -203,8 +209,9 @@ describe("NewEloService", () => {
                 }));
 
                 const actual = await service.salariesByPlayerId(player.id, true);
-                const expected: PlayerSalaryPayload = {
+                const expected: SalaryPayload = {
                     playerId: 69,
+                    skillGroupId: mockSkillGroups.champion.foreignId,
                     salary: 8,
                     rankout: {
                         salary: 9,
@@ -228,8 +235,9 @@ describe("NewEloService", () => {
                 }));
 
                 const actual = await service.salariesByPlayerId(player.id, true);
-                const expected: PlayerSalaryPayload = {
+                const expected: SalaryPayload = {
                     playerId: 69,
+                    skillGroupId: mockSkillGroups.master.foreignId,
                     salary: 9,
                     rankout: {
                         salary: 9,
