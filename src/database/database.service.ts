@@ -290,7 +290,6 @@ export class DatabaseService {
                 return eloDate > twoWeeksAgo;
             }).filter(e => !e["EloDatum.invalidated"])
                 .map(e => e["EloDatum.elo"] as number)
-                .filter(e => new Date(e["EloDatum.timestamp"]) > twoWeeksAgo)
                 .filter(e => !Number.isNaN(e as number)) as number[];
 
             const minElo = lastTwoWeeksElo.length !== 0 ? Math.min(...lastTwoWeeksElo) : result["Player.elo"] as number;
