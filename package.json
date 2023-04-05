@@ -22,7 +22,6 @@
     "test:e2e": "jest --detectOpenHandles --config ./src/test/jest-e2e.json"
   },
   "dependencies": {
-    "@liberation-data/drivine": "^2.2.2",
     "@nestjs/bull": "^0.6.0",
     "@nestjs/common": "^8.0.0",
     "@nestjs/config": "^2.1.0",
@@ -33,7 +32,6 @@
     "g": "^2.0.1",
     "grpc": "^1.24.11",
     "lodash": "^4.17.21",
-    "neo4j-driver": "^4.4.6",
     "reflect-metadata": "^0.1.13",
     "rimraf": "^3.0.2",
     "rxjs": "^7.2.0",
