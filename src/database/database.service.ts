@@ -249,10 +249,10 @@ export class DatabaseService {
             const results = (await this.crud.query(txn, queryString)).getJson().find_eloData;
 
             for (const ed of results) {
-                if (!ed["timestamp"]) {
+                if (!ed.timestamp) {
                     const mu = new dgraph.Mutation();
-                    mu.setSetNquads(`<${ed["uid"]}> <EloDatum.timestamp> "${(new Date()).toISOString()}" .`);
-                    await this.crud.mutation(txn, mu)
+                    mu.setSetNquads(`<${ed.uid}> <EloDatum.timestamp> "${(new Date()).toISOString()}" .`);
+                    await this.crud.mutation(txn, mu);
                 }
             }
         } catch (e) {

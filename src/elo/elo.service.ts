@@ -404,19 +404,19 @@ export class EloService {
     }
 
     transformPlayerSummaries(input: any): PlayerSummary[] {
-            const orange: PlayerSummary[] = [];
-            for (const op of input) {
-                const ps: PlayerSummary = {
-                    id: op["Player.id"],
-                    name: op["Player.name"],
-                    team: op["PlayerStats.team"] as TeamColor,
-                    mvpr: op["PlayerStats.mvpr"],
-                }
+        const orange: PlayerSummary[] = [];
+        for (const op of input) {
+            const ps: PlayerSummary = {
+                id: op["Player.id"],
+                name: op["Player.name"],
+                team: op["PlayerStats.team"] as TeamColor,
+                mvpr: op["PlayerStats.mvpr"],
+            };
 
-                orange.push(ps);
-            }
+            orange.push(ps);
+        }
 
-            return orange;
+        return orange;
     }
 
     async addPlayers(input: NewPlayer[]): Promise<void> {
