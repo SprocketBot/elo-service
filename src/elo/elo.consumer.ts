@@ -93,4 +93,13 @@ export class EloConsumer {
         await this.eloService.changeSkillGroup(input);
         return {};
     }
+    
+    @Process(EloEndpoint.EloChange)
+    async changePlayerElo(job: Job): Promise<EloOutput<EloEndpoint.EloChange>> {
+        const input = EloSchemas[EloEndpoint.EloChange].input.parse(job.data);
+        this.logger.verbose(`Changing elo and salary for player. Inputs: ${JSON.stringify(input)}`);
+
+        await this.eloService.changeEloAndSalary(input);
+        return {};
+    }
 }

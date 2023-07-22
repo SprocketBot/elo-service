@@ -8,6 +8,7 @@ import {CrudService} from "../database/crud/crud.service";
 import {DatabaseService} from "../database/database.service";
 import type {
     CalculateEloForMatchInput,
+    ManualEloChange,
     ManualSkillGroupChange,
     MatchSummary,
     NewPlayer,
@@ -461,6 +462,13 @@ export class EloService {
         const txn = this.crud.getTransaction();
         await this.dbService.setSalaryAndSkillGroup(txn, input.id, input.salary, input.skillGroup);
         await this.dbService.startNewEloChainByID(txn, input.id, newElo);
+        await txn.commit();
+    }
+    
+    async changeEloAndSalary(input: ManualEloChange): Promise<void> {
+        const txn = this.crud.getTransaction();
+        await this.dbService.setSalaryAndModifySkillGroup(txn, input.id, input.salary);
+        await this.dbService.startNewEloChainByID(txn, input.id, input.elo);
         await txn.commit();
     }
 }
