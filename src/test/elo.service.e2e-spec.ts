@@ -5,10 +5,10 @@ import {Txn} from "dgraph-js";
 
 import {CrudService} from "../database/crud/crud.service";
 import {DatabaseService} from "../database/database.service";
-import type {ManualSkillGroupChange} from "../elo-connector";
 import {EloService} from "../elo/elo.service";
 import {TestPayload1} from "../elo/elo.test-data";
 import {SkillGroups} from "../elo/elo.types";
+import type {ManualSkillGroupChange} from "../elo-connector";
 
 describe("EloService", () => {
     let crud: CrudService;
@@ -45,18 +45,18 @@ describe("EloService", () => {
         const result = await dbService.getPlayerById(txn, nigelsId);
         await txn.commit();
         expect(result["Player.salary"]).toBe(13.5);
-    })
+    });
 
     it("We should get back all players", async () => {
         const txn = crud.getTransaction();
         const result = await dbService.getAllPlayers(txn);
         await txn.commit();
         expect(result).toBeTruthy();
-    })
+    });
 
     it("Process a single match", async () => {
         const txn = crud.getTransaction();
-        const result = await service.calcNewElosForRound(TestPayload1.gameStats[0], TestPayload1.gameMode, true, txn)
+        const result = await service.calcNewElosForRound(TestPayload1.gameStats[0], TestPayload1.gameMode, true, txn);
         await txn.commit();
         expect(result).toStrictEqual([
             1450.602758817361,
@@ -71,7 +71,7 @@ describe("EloService", () => {
             const ids = [2942, 2012, 2633, 2231];
             const txn = crud.getTransaction();
 
-            const elos:number[][] = [];
+            const elos: number[][] = [];
             
             for (const id of ids) {
                 elos.push([id, await dbService.getEloByPlayerId(txn, id)]);
@@ -102,7 +102,7 @@ describe("EloService", () => {
 
         const input2: ManualSkillGroupChange = {
             id: nigelsId, skillGroup: SkillGroups.CHAMPION, salary: 14.0,
-        }
+        };
         await service.changeSkillGroup(input2);
 
         const txn = crud.getTransaction();
@@ -112,11 +112,11 @@ describe("EloService", () => {
     });
 
     it("NCP a series", async () => {
-        await service.recalcNCPs([1,2,3], true);
+        await service.recalcNCPs([1, 2, 3], true);
 
         const txn = crud.getTransaction();
         const nigelsElo = await dbService.getEloByPlayerId(txn, nigelsId);
         await txn.commit();
         expect(nigelsElo).toBe(1475);
-    })
+    });
 });

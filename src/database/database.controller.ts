@@ -1,8 +1,10 @@
-import {Controller, Get, Post, Query} from "@nestjs/common";
+import {
+    Controller, Get, Post, Query,
+} from "@nestjs/common";
 
 import type {Player} from "../elo/elo.types";
+import {SkillGroups} from "../elo/elo.types";
 import {CrudService} from "./crud/crud.service";
-import { SkillGroups } from "../elo/elo.types";
 import {DatabaseService} from "./database.service";
 
 /* eslint-disable */

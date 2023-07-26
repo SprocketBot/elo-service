@@ -1,6 +1,6 @@
 import {Injectable, Logger} from "@nestjs/common";
 import {ConfigService} from "@nestjs/config";
-import {
+import type {
     DgraphClient, DgraphClientStub, Mutation, Operation, Response,
     Txn, TxnOptions,
 } from "dgraph-js";
