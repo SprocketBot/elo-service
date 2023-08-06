@@ -1,8 +1,8 @@
 import {ConfigModule} from "@nestjs/config";
 import type {TestingModule} from "@nestjs/testing";
 import {Test} from "@nestjs/testing";
-import { CrudService } from "./crud/crud.service";
 
+import {CrudService} from "./crud/crud.service";
 import {DatabaseService} from "./database.service";
 
 describe("DatabaseService", () => {
