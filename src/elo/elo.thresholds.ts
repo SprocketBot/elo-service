@@ -58,7 +58,7 @@ export const newElosForRankouts = {
         1250, 1650,
     ],
     [SkillGroups.PREMIER]: [
-        1324, 1650,
+        1250, 1650,
     ],
 };
 
