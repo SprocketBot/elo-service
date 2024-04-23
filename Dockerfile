@@ -9,4 +9,4 @@ RUN touch /app/secret/redis-password.txt
 RUN npm i --location=global @nestjs/cli && npm i
 RUN npm run build
 RUN npm run test
-ENTRYPOINT node /app/dist/main.js --max-old-space-size=8192
+ENTRYPOINT node --max-old-space-size=8192 /app/dist/main.js 
