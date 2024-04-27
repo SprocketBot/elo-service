@@ -102,4 +102,13 @@ export class EloConsumer {
         await this.eloService.changeEloAndSalary(input);
         return {};
     }
+
+    @Process(EloEndpoint.CompactGraph)
+    async compactGraph(job: Job): Promise<EloOutput<EloEndpoint.CompactGraph>> {
+        const input = EloSchemas[EloEndpoint.CompactGraph].input.parse(job.data);
+        this.logger.verbose(`Compacting the elo graph.`);
+
+        await this.eloService.compactGraph();
+        return {};
+    }
 }

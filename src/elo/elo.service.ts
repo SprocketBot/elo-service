@@ -471,4 +471,10 @@ export class EloService {
         await this.dbService.startNewEloChainByID(txn, input.id, input.elo);
         await txn.commit();
     }
+
+    async compactGraph(): Promise<void> {
+        const txn = this.crud.getTransaction();
+        await this.dbService.compactEloGraph(txn);
+        await txn.commit();
+    }
 }
