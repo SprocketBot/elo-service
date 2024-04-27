@@ -296,14 +296,9 @@ export class DatabaseService {
 
             const result = (await this.crud.query(txn, queryString)).getJson().find_salaryElo[0];
 
-            const twoWeeksAgo: Date = new Date();
-
-            twoWeeksAgo.setDate(twoWeeksAgo.getDate() - 14);
-
-            const lastTwoWeeksElo = result["Player.elodata"].filter(e => {
-                const eloDate = new Date(e["EloDatum.timestamp"] as string);
-                return eloDate > twoWeeksAgo;
-            }).filter(e => !e["EloDatum.invalidated"])
+            // Remove the in-memory filter for last two weeks, since we do it in
+            // the query now.
+            const lastTwoWeeksElo = result["Player.elodata"].filter(e => !e["EloDatum.invalidated"])
                 .map(e => e["EloDatum.elo"] as number)
                 .filter(e => !Number.isNaN(e as number)) as number[];
 
