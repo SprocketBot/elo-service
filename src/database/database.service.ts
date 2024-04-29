@@ -266,35 +266,39 @@ export class DatabaseService {
         }
     }
 
+    getSalaryEloQuery(player_id: number): string {
+      const now = new Date();
+      const twoWeeksAgo = new Date(now.setDate(now.getDate() - 14)).toISOString();
+
+      return `
+        {
+          find_salaryElo(func: eq(Player.id, ${player_id})) {
+            uid
+            Player.id
+            Player.name
+            Player.elo
+            Player.elodata(filter: ge(EloDatum.timestamp, "${twoWeeksAgo}")) { 
+              uid
+              EloDatum.timestamp
+              EloDatum.elo
+              EloDatum.invalidated
+            }
+          }
+        }
+      `;
+    }
+
     async getSalaryEloByPlayerId(txn: Txn, id: number): Promise<number> {
         this.logger.verbose(`Getting salary Elo for player ${id}`);
 
         try {
-            const queryString = `{
-              find_salaryElo(func: eq(Player.id, ${id})) {
-                uid
-                Player.id
-                Player.name
-                Player.elo
-                Player.elodata {
-                  uid
-                  EloDatum.timestamp
-                  EloDatum.elo
-                  EloDatum.invalidated
-                }
-              }}
-            `;
+            const queryString = this.getSalaryEloQuery(id);
 
             const result = (await this.crud.query(txn, queryString)).getJson().find_salaryElo[0];
 
-            const twoWeeksAgo: Date = new Date();
-
-            twoWeeksAgo.setDate(twoWeeksAgo.getDate() - 14);
-
-            const lastTwoWeeksElo = result["Player.elodata"].filter(e => {
-                const eloDate = new Date(e["EloDatum.timestamp"] as string);
-                return eloDate > twoWeeksAgo;
-            }).filter(e => !e["EloDatum.invalidated"])
+            // Remove the in-memory filter for last two weeks, since we do it in
+            // the query now.
+            const lastTwoWeeksElo = result["Player.elodata"].filter(e => !e["EloDatum.invalidated"])
                 .map(e => e["EloDatum.elo"] as number)
                 .filter(e => !Number.isNaN(e as number)) as number[];
 
@@ -870,12 +874,16 @@ export class DatabaseService {
             // empty, then add back *only* this new ED we just created. The old
             // EDs will still have their link to the player (theoretically), so
             // we can still query them.
+
+            // First, set the old elodata to invalidated
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const elos: any[] = player["Player.elodata"];
+            let elos: any[] = player["Player.elodata"];
             for (const e of elos) {
                 await this.invalidateEloByUid(txn, e.uid as string);
             }
-            elos.push(eloObject);
+
+            // Next, replace the old elo chain with a new one (with a single datum)
+            elos = [eloObject];
             player["Player.elodata"] = elos;
 
             // Make sure to update the player's elo with the new value
@@ -985,6 +993,14 @@ export class DatabaseService {
             } else {
                 throw e;
             }
+        }
+    }
+
+    async compactEloGraph(txn: Txn): Promise<void> {
+        const players = await this.getAllPlayers(txn);
+
+        for (const player of players) {
+            this.startNewEloChainByID(txn, player["Player.id"], player["Player.elo"]);
         }
     }
 }
