@@ -1,5 +1,23 @@
 import {SkillGroups} from "./elo.types";
 
+// Salary caps for each skill group (max salary allowed in that group)
+export const skillGroupSalaryCaps = {
+    [SkillGroups.FOUNDATION]: 11,
+    [SkillGroups.ACADEMY]: 13.5,
+    [SkillGroups.CHAMPION]: 16,
+    [SkillGroups.MASTER]: 18.5,
+    [SkillGroups.PREMIER]: 21,
+};
+
+// Skill group names for logging
+export const skillGroupNames = {
+    [SkillGroups.FOUNDATION]: "Foundation",
+    [SkillGroups.ACADEMY]: "Academy",
+    [SkillGroups.CHAMPION]: "Champion",
+    [SkillGroups.MASTER]: "Master",
+    [SkillGroups.PREMIER]: "Premier",
+};
+
 export const salaryLookup = { // Made changes for new Salary ranges being 5-21.
     [SkillGroups.FOUNDATION]: [
         [1650, 11],

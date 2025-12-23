@@ -27,6 +27,7 @@
     "@nestjs/common": "^8.0.0",
     "@nestjs/config": "^2.1.0",
     "@nestjs/core": "^8.0.0",
+    "@nestjs/microservices": "^8.0.0",
     "@nestjs/platform-express": "^8.0.0",
     "bull": "^4.8.4",
     "dgraph-js": "^21.3.1",
@@ -37,6 +38,7 @@
     "reflect-metadata": "^0.1.13",
     "rimraf": "^3.0.2",
     "rxjs": "^7.2.0",
+    "uuid": "^8.3.2",
     "zod": "^3.18.0"
   },
   "devDependencies": {
@@ -49,6 +51,7 @@
     "@types/lodash": "^4.14.185",
     "@types/node": "^16.0.0",
     "@types/supertest": "^2.0.11",
+    "@types/uuid": "^8.3.4",
     "@typescript-eslint/eslint-plugin": "^5.33.0",
     "@typescript-eslint/parser": "^5.33.0",
     "eslint": "^8.22.0",

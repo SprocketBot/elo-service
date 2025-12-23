@@ -4,6 +4,7 @@ import {Module} from "@nestjs/common";
 import {ConfigModule, ConfigService} from "@nestjs/config";
 import {readFileSync} from "fs";
 
+import {AnalyticsModule} from "../analytics";
 import {EloConnectorConsumer} from "./elo-connector.consumer";
 import {EloConnectorService} from "./elo-connector.service";
 import {EloBullQueue} from "./elo-connector.types";
@@ -11,6 +12,7 @@ import {EloBullQueue} from "./elo-connector.types";
 @Module({
     imports: [
         ConfigModule.forRoot({isGlobal: true}),
+        AnalyticsModule,
         BullModule.forRootAsync({
             useFactory: async (configService: ConfigService): Promise<BullModuleOptions> => ({
                 redis: {

@@ -3,6 +3,7 @@ import {Logger} from "@nestjs/common";
 import {Job} from "bull";
 import {ERR_ABORTED} from "dgraph-js";
 
+import {AnalyticsEndpoint, AnalyticsService} from "../analytics";
 import {CrudService} from "../database/crud/crud.service";
 import type {EloOutput} from "../elo-connector";
 import {
@@ -17,14 +18,65 @@ export class EloConsumer {
     constructor(
         private readonly eloService: EloService,
         private readonly crudService: CrudService,
+        private readonly analyticsService: AnalyticsService,
     ) {}
 
     @Process(EloEndpoint.CalculateSalaries)
     async runSalaries(job: Job): Promise<EloOutput<EloEndpoint.CalculateSalaries>> {
+        const startTime = Date.now();
         const input = EloSchemas[EloEndpoint.CalculateSalaries].input.parse(job.data);
-        this.logger.verbose(`Running job from core with inputs: ${JSON.stringify(input)}`);
 
-        return this.eloService.processSalaries(input.doRankouts);
+        this.logger.log(`Starting salary calculation job with doRankouts=${input.doRankouts}`);
+
+        try {
+            this.logger.log("Step 1: Parsing input and validating feature flags");
+
+            this.logger.log("Step 2: Calling EloService.processSalaries()");
+            const results = await this.eloService.processSalaries(input.doRankouts);
+
+            const duration = Date.now() - startTime;
+            const totalPlayers = results.reduce((sum, group) => sum + group.length, 0);
+            const playersWithRankouts = results.reduce(
+                (sum, group) => sum + group.filter(p => p.rankout).length,
+                0
+            );
+
+            this.logger.log(`Step 3: Salary calculation completed successfully`);
+            this.logger.log(
+                `Job completed in ${duration}ms. ` +
+                `Processed ${totalPlayers} players (${playersWithRankouts} with rankouts, ` +
+                `${totalPlayers - playersWithRankouts} without rankouts)`
+            );
+
+            // Emit completion metrics
+            void this.analyticsService.send(AnalyticsEndpoint.Analytics, {
+                name: "salary_calculation_job",
+                tags: [["status", "completed"]],
+                booleans: [["do_rankouts", input.doRankouts]],
+                ints: [
+                    ["duration_ms", duration],
+                    ["total_players", totalPlayers],
+                    ["players_with_rankouts", playersWithRankouts],
+                    ["players_without_rankouts", totalPlayers - playersWithRankouts],
+                ],
+            });
+
+            return results;
+        } catch (error) {
+            const duration = Date.now() - startTime;
+            this.logger.error(`Salary calculation job failed after ${duration}ms: ${(error as Error).message}`);
+            this.logger.error((error as Error).stack);
+
+            // Emit failure metrics
+            void this.analyticsService.send(AnalyticsEndpoint.Analytics, {
+                name: "salary_calculation_job",
+                tags: [["status", "failed"]],
+                strings: [["error_message", (error as Error).message]],
+                ints: [["duration_ms", duration]],
+            });
+
+            throw error;
+        }
     }
 
     @Process(EloEndpoint.CalculateEloForMatch)

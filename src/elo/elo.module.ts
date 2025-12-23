@@ -4,6 +4,7 @@ import {Logger, Module} from "@nestjs/common";
 import {ConfigModule, ConfigService} from "@nestjs/config";
 import {readFileSync} from "fs";
 
+import {AnalyticsModule} from "../analytics";
 import {CrudService} from "../database/crud/crud.service";
 import {DatabaseModule} from "../database/database.module";
 import {EloConnectorModule} from "../elo-connector/elo-connector.module";
@@ -14,6 +15,7 @@ import {EloService} from "./elo.service";
     imports: [
         ConfigModule.forRoot({isGlobal: true}),
         DatabaseModule,
+        AnalyticsModule,
         BullModule.forRootAsync({
             useFactory: async (configService: ConfigService): Promise<BullModuleOptions> => {
                 const settings = {

@@ -4,6 +4,7 @@ import {
 import type {Txn} from "dgraph-js";
 import {meanBy, sumBy} from "lodash";
 
+import {AnalyticsEndpoint, AnalyticsService} from "../analytics";
 import {CrudService} from "../database/crud/crud.service";
 import {DatabaseService} from "../database/database.service";
 import type {
@@ -27,6 +28,8 @@ import {
     salaryLookup,
     salaryToElo,
     skillGroupDownThresholds,
+    skillGroupNames,
+    skillGroupSalaryCaps,
     skillGroupSoftDownThresholds,
     skillGroupUpThresholds,
 } from "./elo.thresholds";
@@ -42,6 +45,7 @@ export class EloService {
     constructor(
         private readonly dbService: DatabaseService,
         private readonly crud: CrudService,
+        private readonly analyticsService: AnalyticsService,
     ) {}
 
     probabilityOfWin(playerElo: number, opponentElo: number): number {
@@ -176,69 +180,147 @@ export class EloService {
         const skillgroups = new Array(NUM_SKILL_GROUPS).fill(null)
             .map((_, i) => i + 1);
 
-        this.logger.verbose(`Running salaries for skill groups ${skillgroups}. DoRankouts is ${alsoDoRankouts}`);
+        this.logger.log(`Starting salary processing for ${NUM_SKILL_GROUPS} skill groups. DoRankouts=${alsoDoRankouts}`);
+
+        // Counters for metrics
+        let totalPlayers = 0;
+        let hardRankoutsProcessed = 0;
+        let softRankoutsProcessed = 0;
+        let regularUpdates = 0;
+        let skippedNoChange = 0;
+        let salaryCapViolations = 0;
 
         const allResults: SalaryPayloadItem[][] = [];
         const failed: string[] = [];
-        
+
         for (const sg of skillgroups) {
             // Then each player in skill group
             const sgtxn = this.crud.getTransaction();
             const players = await this.dbService.getPlayersInSkillGroup(sgtxn, sg);
             await sgtxn.discard();
 
+            const skillGroupName = skillGroupNames[sg as SkillGroups];
+            const salaryCap = skillGroupSalaryCaps[sg as SkillGroups];
+
+            this.logger.log(`Processing skill group ${sg} (${skillGroupName}): ${players.length} players, salary cap ${salaryCap}`);
+
             const results: SalaryPayloadItem[] = [];
 
             for (const p of players) {
                 try {
                     const txn = this.crud.getTransaction();
-                    const elo = await this.dbService.getSalaryEloByPlayerId(txn, p["Player.id"] as number);
+                    const playerId = p["Player.id"] as number;
+                    const playerName = p["Player.name"] as string;
+                    const currentSalary = p["Player.salary"] as number;
+
+                    const elo = await this.dbService.getSalaryEloByPlayerId(txn, playerId);
                     const sal = this.getSalaryByEloAndSkillGroup(elo, sg);
+
+                    totalPlayers++;
+
+                    this.logger.debug(
+                        `Player ${playerId} (${playerName}): ` +
+                        `Current: salary=${currentSalary}, skillGroup=${skillGroupName} (cap=${salaryCap}), ` +
+                        `New: elo=${elo.toFixed(2)}, salary=${sal}`
+                    );
+
                     let deltaP: SalaryPayloadItem;
-    
+
                     if (alsoDoRankouts) {
-                        // - Single payload: { [playerId, newSalary, sgDelta
-                        //   (-1/0/+1), degreeOfStiffness]}
-                        const rankout = await this.checkRankouts(p["Player.id"] as number, sal, elo, sg, txn);
-                        // if (!rankout.rankout && sal === p["Player.salary"]) continue;
-    
+                        const rankout = await this.checkRankouts(playerId, sal, elo, sg, txn, playerName, skillGroupName);
+
                         deltaP = {
-                            playerId: p["Player.id"] as number,
+                            playerId,
                             ...rankout,
                         };
+
+                        // Track rankout types
+                        if (rankout.rankout) {
+                            if (rankout.rankout.degreeOfStiffness === DegreeOfStiffness.HARD) {
+                                hardRankoutsProcessed++;
+                            } else if (rankout.rankout.degreeOfStiffness === DegreeOfStiffness.SOFT) {
+                                softRankoutsProcessed++;
+                            }
+                        } else {
+                            regularUpdates++;
+                        }
+
+                        // CRITICAL: Check for salary cap violations without rankout
+                        if (!rankout.rankout && rankout.newSalary > salaryCap) {
+                            salaryCapViolations++;
+                            this.logger.warn(
+                                `SALARY CAP VIOLATION: Player ${playerId} (${playerName}): ` +
+                                `NEW SALARY ${rankout.newSalary} EXCEEDS SKILL GROUP CAP ${salaryCap} ` +
+                                `for ${skillGroupName} BUT NO RANKOUT PROVIDED! ELO=${elo.toFixed(2)}`
+                            );
+                        }
                     } else {
-                        // if (sal === p["Player.salary"]) continue;
-    
                         deltaP = {
-                            playerId: p["Player.id"] as number,
+                            playerId,
                             newSalary: sal,
                         };
+                        regularUpdates++;
+
+                        // Check for violations even without rankouts enabled
+                        if (sal > salaryCap) {
+                            salaryCapViolations++;
+                            this.logger.warn(
+                                `SALARY CAP VIOLATION (rankouts disabled): Player ${playerId} (${playerName}): ` +
+                                `NEW SALARY ${sal} EXCEEDS CAP ${salaryCap} for ${skillGroupName}`
+                            );
+                        }
                     }
-    
+
+                    // Track no-change skips
+                    if (deltaP.newSalary === currentSalary && !deltaP.rankout) {
+                        skippedNoChange++;
+                    }
+
                     // Adjust salary and skill group in DB
-                    // ONLY change skill group if it is a forced rankout, otherwise
-                    // if soft, then don't make the change already
                     await this.dbService.setSalaryAndModifySkillGroup(
                         txn,
                         deltaP.playerId,
                         deltaP.newSalary,
                         deltaP.rankout && deltaP.rankout?.degreeOfStiffness === DegreeOfStiffness.HARD ? deltaP.rankout.skillGroupChange === SkillGroupDelta.UP ? -1 : 1 : undefined,
                     );
-    
+
                     await txn.commit();
                     results.push(deltaP);
                 } catch (e) {
-                    failed.push(`${p.pid} failed: ${JSON.stringify(e)}`);
+                    failed.push(`Player ${p["Player.id"]} (${p["Player.name"]}) failed: ${(e as Error).message}`);
+                    this.logger.error(`Player ${p["Player.id"]} processing failed: ${(e as Error).message}`);
                 }
             }
 
             allResults.push(results);
+            this.logger.log(`Completed skill group ${sg} (${skillGroupName}): ${results.length} players processed`);
         }
 
-        this.logger.error(failed.join("\n"));
+        if (failed.length > 0) {
+            this.logger.error(`Failed to process ${failed.length} players:\n${failed.join("\n")}`);
+        }
 
-        // Return a big fat payload with deltas
-        this.logger.verbose(`Returning salary payload`);
+        this.logger.log(
+            `Salary processing completed: ${totalPlayers} total players, ` +
+            `${hardRankoutsProcessed} hard rankouts, ${softRankoutsProcessed} soft rankouts, ` +
+            `${regularUpdates} regular updates, ${skippedNoChange} no changes, ` +
+            `${salaryCapViolations} SALARY CAP VIOLATIONS`
+        );
+
+        // Emit processing metrics
+        void this.analyticsService.send(AnalyticsEndpoint.Analytics, {
+            name: "salary_calculation_processing",
+            ints: [
+                ["total_players", totalPlayers],
+                ["hard_rankouts", hardRankoutsProcessed],
+                ["soft_rankouts", softRankoutsProcessed],
+                ["regular_updates", regularUpdates],
+                ["skipped_no_change", skippedNoChange],
+                ["salary_cap_violations", salaryCapViolations],
+                ["failed_count", failed.length],
+            ],
+        });
+
         return allResults;
     }
 
@@ -259,15 +341,44 @@ export class EloService {
         throw new Error(`Unable to find matching salary for elo ${elo} in skill group ${skillGroup}`);
     }
 
-    async checkRankouts(pid: number, sal: number, elo: number, skillGroup: SkillGroups, txn: Txn): Promise<Omit<SalaryPayloadItem, "playerId">> {
-        if (elo > skillGroupUpThresholds[skillGroup]) {
-            // Cannot go up anymore
-            if (skillGroup === SkillGroups.PREMIER) return {newSalary: sal};
+    async checkRankouts(
+        pid: number,
+        sal: number,
+        elo: number,
+        skillGroup: SkillGroups,
+        txn: Txn,
+        playerName?: string,
+        skillGroupName?: string,
+    ): Promise<Omit<SalaryPayloadItem, "playerId">> {
+        const upThreshold = skillGroupUpThresholds[skillGroup];
+        const hardDownThreshold = skillGroupDownThresholds[skillGroup];
+        const softDownThreshold = skillGroupSoftDownThresholds[skillGroup];
 
-            const newElo = newElosForRankouts[skillGroup - 1 as SkillGroups][0];
-            const newSal = this.getSalaryByEloAndSkillGroup(newElo, skillGroup - 1);
+        this.logger.debug(
+            `Checking rankouts for player ${pid}${playerName ? ` (${playerName})` : ""}: ` +
+            `elo=${elo.toFixed(2)}, salary=${sal}, skillGroup=${skillGroupName || skillGroup} ` +
+            `(upThreshold=${upThreshold}, hardDown=${hardDownThreshold}, softDown=${softDownThreshold})`
+        );
+
+        // HARD RANKUP
+        if (elo > upThreshold) {
+            // Cannot go up anymore
+            if (skillGroup === SkillGroups.PREMIER) {
+                this.logger.debug(`Player ${pid}: Already at PREMIER, cannot rank up further. No rankout.`);
+                return {newSalary: sal};
+            }
+
+            const targetSkillGroup = skillGroup - 1 as SkillGroups;
+            const targetSkillGroupName = skillGroupNames[targetSkillGroup];
+            const newElo = newElosForRankouts[targetSkillGroup][0];
+            const newSal = this.getSalaryByEloAndSkillGroup(newElo, targetSkillGroup);
 
             await this.dbService.startNewEloChainByID(txn, pid, newElo);
+
+            this.logger.log(
+                `Player ${pid}${playerName ? ` (${playerName})` : ""}: HARD RANKUP from ${skillGroupName || skillGroup} to ${targetSkillGroupName}. ` +
+                `ELO ${elo.toFixed(2)} > threshold ${upThreshold}. New ELO=${newElo}, new salary=${newSal}`
+            );
 
             return {
                 newSalary: newSal,
@@ -279,14 +390,25 @@ export class EloService {
             };
         }
 
-        if (elo < skillGroupDownThresholds[skillGroup]) {
+        // HARD RANKDOWN
+        if (elo < hardDownThreshold) {
             // Cannot go down anymore (don't make a sg of -1)
-            if (skillGroup === SkillGroups.FOUNDATION) return {newSalary: sal};
+            if (skillGroup === SkillGroups.FOUNDATION) {
+                this.logger.debug(`Player ${pid}: Already at FOUNDATION, cannot rank down further. No rankout.`);
+                return {newSalary: sal};
+            }
 
-            const newElo = newElosForRankouts[skillGroup + 1 as SkillGroups][1];
-            const newSal = this.getSalaryByEloAndSkillGroup(newElo, skillGroup + 1);
+            const targetSkillGroup = skillGroup + 1 as SkillGroups;
+            const targetSkillGroupName = skillGroupNames[targetSkillGroup];
+            const newElo = newElosForRankouts[targetSkillGroup][1];
+            const newSal = this.getSalaryByEloAndSkillGroup(newElo, targetSkillGroup);
 
             await this.dbService.startNewEloChainByID(txn, pid, newElo);
+
+            this.logger.log(
+                `Player ${pid}${playerName ? ` (${playerName})` : ""}: HARD RANKDOWN from ${skillGroupName || skillGroup} to ${targetSkillGroupName}. ` +
+                `ELO ${elo.toFixed(2)} < threshold ${hardDownThreshold}. New ELO=${newElo}, new salary=${newSal}`
+            );
 
             return {
                 newSalary: newSal,
@@ -298,12 +420,24 @@ export class EloService {
             };
         }
 
-        if (elo < skillGroupSoftDownThresholds[skillGroup]) {
+        // SOFT RANKDOWN
+        if (elo < softDownThreshold) {
             // Cannot go down anymore (don't make a sg of -1)
-            if (skillGroup === SkillGroups.FOUNDATION) return {newSalary: sal};
+            if (skillGroup === SkillGroups.FOUNDATION) {
+                this.logger.debug(`Player ${pid}: At FOUNDATION with low ELO, but cannot rank down. No rankout.`);
+                return {newSalary: sal};
+            }
 
-            const newElo = newElosForRankouts[skillGroup + 1 as SkillGroups][1];
-            const newSal = this.getSalaryByEloAndSkillGroup(newElo, skillGroup + 1);
+            const targetSkillGroup = skillGroup + 1 as SkillGroups;
+            const targetSkillGroupName = skillGroupNames[targetSkillGroup];
+            const newElo = newElosForRankouts[targetSkillGroup][1];
+            const newSal = this.getSalaryByEloAndSkillGroup(newElo, targetSkillGroup);
+
+            this.logger.log(
+                `Player ${pid}${playerName ? ` (${playerName})` : ""}: SOFT RANKDOWN offered from ${skillGroupName || skillGroup} to ${targetSkillGroupName}. ` +
+                `ELO ${elo.toFixed(2)} < threshold ${softDownThreshold}. Player stays in ${skillGroupName || skillGroup} with salary=${sal}. ` +
+                `If accepted, will move to ${targetSkillGroupName} with ELO=${newElo}, salary=${newSal}`
+            );
 
             return {
                 newSalary: sal,
@@ -315,6 +449,8 @@ export class EloService {
             };
         }
 
+        // NO RANKOUT
+        this.logger.debug(`Player ${pid}: No rankout needed. Staying in ${skillGroupName || skillGroup} with new salary=${sal}`);
         return {newSalary: sal};
     }
 
