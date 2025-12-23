@@ -6,6 +6,7 @@ import {JobId} from "bull";
 
 import {AnalyticsEndpoint, AnalyticsService} from "../analytics";
 import {EloConnectorService} from "./elo-connector.service";
+import type {SalaryPayloadItem} from "./elo-connector.types";
 import {EloBullQueue, EloEndpoint, EloSchemas} from "./elo-connector.types";
 
 @Processor(EloBullQueue)
@@ -29,9 +30,10 @@ export class EloConnectorConsumer {
 
             // Log summary for CalculateSalaries endpoint
             if (listener.endpoint === EloEndpoint.CalculateSalaries) {
-                const totalPlayers = data.reduce((sum: number, group: unknown[]) => sum + group.length, 0);
-                const playersWithRankouts = data.reduce(
-                    (sum: number, group: unknown[]) => sum + group.filter((p: any) => p.rankout).length,
+                const salaryData = data as SalaryPayloadItem[][];
+                const totalPlayers = salaryData.reduce((sum: number, group: SalaryPayloadItem[]) => sum + group.length, 0);
+                const playersWithRankouts = salaryData.reduce(
+                    (sum: number, group: SalaryPayloadItem[]) => sum + group.filter((p) => p.rankout).length,
                     0
                 );
                 this.logger.log(
