@@ -1,14 +1,14 @@
-import {ConfigService} from "@nestjs/config";
-import type {TestingModule} from "@nestjs/testing";
-import {Test} from "@nestjs/testing";
-import {Txn} from "dgraph-js";
+import { ConfigService } from "@nestjs/config";
+import type { TestingModule } from "@nestjs/testing";
+import { Test } from "@nestjs/testing";
+import { Txn } from "dgraph-js";
 
-import {CrudService} from "../database/crud/crud.service";
-import {DatabaseService} from "../database/database.service";
-import {EloService} from "../elo/elo.service";
-import {TestPayload1} from "../elo/elo.test-data";
-import {SkillGroups} from "../elo/elo.types";
-import type {ManualSkillGroupChange} from "../elo-connector";
+import { CrudService } from "../database/crud/crud.service";
+import { DatabaseService } from "../database/database.service";
+import { EloService } from "../elo/elo.service";
+import { TestPayload1 } from "../elo/elo.test-data";
+import { SkillGroups } from "../elo/elo.types";
+import type { ManualSkillGroupChange } from "../elo-connector";
 
 describe("EloService", () => {
     let crud: CrudService;
@@ -24,6 +24,12 @@ describe("EloService", () => {
                 DatabaseService,
                 CrudService,
                 ConfigService,
+                {
+                    provide: "ANALYTICS_CLIENT",
+                    useValue: {
+                        send: jest.fn(() => ({ pipe: jest.fn(() => ({ toPromise: jest.fn() })) })),
+                    },
+                },
             ],
         }).compile();
 
@@ -72,7 +78,7 @@ describe("EloService", () => {
             const txn = crud.getTransaction();
 
             const elos: number[][] = [];
-            
+
             for (const id of ids) {
                 elos.push([id, await dbService.getEloByPlayerId(txn, id)]);
             }

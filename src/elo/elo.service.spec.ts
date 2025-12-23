@@ -3,6 +3,7 @@ import type { TestingModule } from "@nestjs/testing";
 import { Test } from "@nestjs/testing";
 import type { Txn } from "dgraph-js";
 
+import { AnalyticsService } from "../analytics";
 import { CrudService } from "../database/crud/crud.service";
 import { DatabaseService } from "../database/database.service";
 import { MockDatabaseService } from "../database/mock.database.service";
@@ -30,6 +31,7 @@ describe("EloService", () => {
                         send: jest.fn(() => ({ pipe: jest.fn(() => ({ toPromise: jest.fn() })) })),
                     },
                 },
+                AnalyticsService,
             ],
         }).compile();
 
