@@ -6,7 +6,7 @@ import {JobId} from "bull";
 
 import {AnalyticsEndpoint, AnalyticsService} from "../analytics";
 import {EloConnectorService} from "./elo-connector.service";
-import type {SalaryPayloadItem} from "./elo-connector.types";
+import type {SalaryPayloadItem} from "./schemas/CalculateSalaries.schema";
 import {EloBullQueue, EloEndpoint, EloSchemas} from "./elo-connector.types";
 
 @Processor(EloBullQueue)
