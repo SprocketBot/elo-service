@@ -1,15 +1,15 @@
-import {ConfigService} from "@nestjs/config";
-import type {TestingModule} from "@nestjs/testing";
-import {Test} from "@nestjs/testing";
-import type {Txn} from "dgraph-js";
+import { ConfigService } from "@nestjs/config";
+import type { TestingModule } from "@nestjs/testing";
+import { Test } from "@nestjs/testing";
+import type { Txn } from "dgraph-js";
 
-import {CrudService} from "../database/crud/crud.service";
-import {DatabaseService} from "../database/database.service";
-import {MockDatabaseService} from "../database/mock.database.service";
-import type {ManualSkillGroupChange} from "../elo-connector";
-import {EloService} from "./elo.service";
-import {TestPayload1} from "./elo.test-data";
-import {SkillGroups} from "./elo.types";
+import { CrudService } from "../database/crud/crud.service";
+import { DatabaseService } from "../database/database.service";
+import { MockDatabaseService } from "../database/mock.database.service";
+import type { ManualSkillGroupChange } from "../elo-connector";
+import { EloService } from "./elo.service";
+import { TestPayload1 } from "./elo.test-data";
+import { SkillGroups } from "./elo.types";
 
 describe("EloService", () => {
     let service: EloService;
@@ -24,6 +24,12 @@ describe("EloService", () => {
                 },
                 CrudService,
                 ConfigService,
+                {
+                    provide: "ANALYTICS_CLIENT",
+                    useValue: {
+                        send: jest.fn(() => ({ pipe: jest.fn(() => ({ toPromise: jest.fn() })) })),
+                    },
+                },
             ],
         }).compile();
 
